@@ -1,0 +1,13 @@
+{
+  "name": "default_layer",
+  "private": true,
+  "devDependencies": {
+    "@types/bun": "latest"
+  },
+  "peerDependencies": {
+    "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "@openrouter/sdk": "^1.5.127"
+  }
+}
