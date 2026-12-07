@@ -8,6 +8,7 @@
     "typescript": "^7.0.2"
   },
   "dependencies": {
-    "@openrouter/sdk": "^1.5.127"
+    "@openrouter/sdk": "^1.5.127",
+    "firecrawl": "^4.57.0"
   }
 }

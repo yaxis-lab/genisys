@@ -1,0 +1,52 @@
+import { Firecrawl } from "firecrawl";
+import { env } from "@/env";
+
+export const firecrawl = new Firecrawl({
+  apiUrl: env.FIRECRAWL_API_URL,
+});
+
+export const name = "scrape";
+export const schema = {
+  name,
+  description: "Scrape a webpage and return its content.",
+  parameters: {
+    type: "object",
+    properties: {
+      url: {
+        type: "string",
+        format: "uri",
+        description: "Absolute URL of the page to scrape.",
+      },
+    },
+    required: ["url"],
+  },
+};
+
+export type ScrapeFormat = "markdown" | "html" | "json";
+export interface ScrapeOptions {
+  url: string;
+}
+export async function scrape(options: ScrapeOptions) {
+  try {
+    const result = await firecrawl.scrape(options.url, {
+      fastMode: true,
+      blockAds: true,
+      formats: ["markdown"],
+    });
+
+    if (result.markdown) {
+      return {
+        success: true,
+        data: result.markdown,
+        error: null,
+      };
+    }
+  } catch (error) {
+    console.error(error);
+    return {
+      success: false,
+      data: null,
+      error: "Something went wrong. Try again after sometime.",
+    };
+  }
+}
