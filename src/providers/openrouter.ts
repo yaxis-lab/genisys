@@ -2,6 +2,7 @@ import { OpenRouter } from "@openrouter/sdk";
 import { env } from "@/env";
 import { Message } from "@/chat";
 import type { Plugin } from "@/plugins";
+import type { ToolSchema } from "@/types";
 
 const openrouter = new OpenRouter({
   apiKey: env.OPENROUTER_API_KEY,
@@ -19,7 +20,7 @@ export const allowedModels = [
 export type AllowedModel = (typeof allowedModels)[number]["model"];
 export interface Tool {
   type: "function";
-  function: Record<string, unknown>;
+  function: ToolSchema;
 }
 
 export interface ChatCompletionRequest {

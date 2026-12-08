@@ -1,8 +1,9 @@
+import type { ToolSchema } from "@/types";
 import * as web from "./web";
 
 export interface Plugin {
   name: string;
-  schema: Record<string, unknown>;
+  schema: ToolSchema;
 }
 export const plugins: Plugin[] = [
   {

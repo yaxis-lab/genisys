@@ -3,7 +3,11 @@ import { plugins } from "@/plugins";
 import type { Message } from "./chat";
 import { scrape } from "./plugins/web";
 
-async function main() {
+async function buildContext() {
+
+}
+
+async function run() {
   const tools = parsePlugins(plugins);
   const messages: Message[] = [
     {
@@ -93,4 +97,4 @@ async function main() {
   }
 }
 
-main();
+run();

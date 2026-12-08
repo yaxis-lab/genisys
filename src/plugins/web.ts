@@ -1,12 +1,13 @@
 import { Firecrawl } from "firecrawl";
 import { env } from "@/env";
+import type { ToolSchema } from "@/types";
 
 export const firecrawl = new Firecrawl({
   apiUrl: env.FIRECRAWL_API_URL,
 });
 
 export const name = "scrape";
-export const schema = {
+export const schema: ToolSchema = {
   name,
   description: "Scrape a webpage and return its content.",
   parameters: {
@@ -25,13 +26,14 @@ export const schema = {
 export type ScrapeFormat = "markdown" | "html" | "json";
 export interface ScrapeOptions {
   url: string;
+  format: ScrapeFormat;
 }
 export async function scrape(options: ScrapeOptions) {
   try {
     const result = await firecrawl.scrape(options.url, {
       fastMode: true,
       blockAds: true,
-      formats: ["markdown"],
+      formats: [options.format],
     });
 
     if (result.markdown) {
@@ -42,7 +44,6 @@ export async function scrape(options: ScrapeOptions) {
       };
     }
   } catch (error) {
-    console.error(error);
     return {
       success: false,
       data: null,
