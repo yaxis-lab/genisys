@@ -1,14 +1,11 @@
-import { streamChatCompletion, parsePlugins } from "@/providers/openrouter";
-import { plugins } from "@/plugins";
+import { streamChatCompletion, parseTools } from "@/providers/openrouter";
 import type { Message } from "./chat";
-import { scrape } from "./plugins/web";
+import { scrape } from "./tools/web";
+import { tools } from "./tools";
 
-async function buildContext() {
-
-}
+async function buildContext() {}
 
 async function run() {
-  const tools = parsePlugins(plugins);
   const messages: Message[] = [
     {
       role: "system",
@@ -24,7 +21,7 @@ async function run() {
   const stream = await streamChatCompletion({
     model: "nvidia/nemotron-3.5-super-vl:free",
     messages,
-    tools,
+    tools: parseTools(tools),
   });
 
   let response = "";
@@ -81,9 +78,9 @@ async function run() {
   }
 
   for (const call of requestedTools) {
-    const plugin = plugins.find((plugin) => plugin.name === call.name);
+    const tool = tools.find((tool) => tool.name === call.name);
 
-    if (!plugin) {
+    if (!tool) {
       continue;
     }
 

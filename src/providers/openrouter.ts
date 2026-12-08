@@ -1,7 +1,6 @@
 import { OpenRouter } from "@openrouter/sdk";
 import { env } from "@/env";
 import { Message } from "@/chat";
-import type { Plugin } from "@/plugins";
 import type { ToolSchema } from "@/types";
 
 const openrouter = new OpenRouter({
@@ -44,9 +43,9 @@ export async function streamChatCompletion(request: ChatCompletionRequest) {
   return stream;
 }
 
-export function parsePlugins(plugins: Plugin[]) {
-  return plugins.map((plugin) => ({
+export function parseTools(tools: ToolSchema[]) {
+  return tools.map((tool) => ({
     type: "function" as const,
-    function: plugin.schema,
+    function: tool,
   }));
 }

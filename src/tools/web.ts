@@ -6,9 +6,8 @@ export const firecrawl = new Firecrawl({
   apiUrl: env.FIRECRAWL_API_URL,
 });
 
-export const name = "scrape";
 export const schema: ToolSchema = {
-  name,
+  name: "scrape",
   description: "Scrape a webpage and return its content.",
   parameters: {
     type: "object",
@@ -26,14 +25,14 @@ export const schema: ToolSchema = {
 export type ScrapeFormat = "markdown" | "html" | "json";
 export interface ScrapeOptions {
   url: string;
-  format: ScrapeFormat;
+  format?: ScrapeFormat | undefined | null;
 }
 export async function scrape(options: ScrapeOptions) {
   try {
     const result = await firecrawl.scrape(options.url, {
       fastMode: true,
       blockAds: true,
-      formats: [options.format],
+      formats: options.format ? [options.format] : ["markdown"],
     });
 
     if (result.markdown) {
