@@ -28,6 +28,13 @@ export interface ChatCompletionRequest {
   tools?: Tool[];
 }
 
+export function parseTools(tools: ToolSchema[]) {
+  return tools.map((tool) => ({
+    type: "function" as const,
+    function: tool,
+  }));
+}
+
 export async function streamChatCompletion(request: ChatCompletionRequest) {
   const chatRequest = {
     model: request.model,
@@ -43,9 +50,3 @@ export async function streamChatCompletion(request: ChatCompletionRequest) {
   return stream;
 }
 
-export function parseTools(tools: ToolSchema[]) {
-  return tools.map((tool) => ({
-    type: "function" as const,
-    function: tool,
-  }));
-}

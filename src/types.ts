@@ -1,3 +1,6 @@
+/**
+ * Tool
+ */
 export interface ToolParameters {
   type: "object";
   properties: Record<
@@ -16,3 +19,8 @@ export interface ToolSchema {
   description: string;
   parameters: ToolParameters;
 }
+
+/**
+ * Agent
+ */
+
