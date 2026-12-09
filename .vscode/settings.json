@@ -1,4 +1,12 @@
 {
   "js/ts.experimental.useTsgo": true,
-  "js/ts.tsdk.path": "node_modules/typescript"
+  "js/ts.tsdk.path": "node_modules/typescript",
+  "sqltools.connections": [
+    {
+      "previewLimit": 50,
+      "driver": "SQLite",
+      "name": "default_layer_agent",
+      "database": "${workspaceFolder:default_layer}/db.sqlite"
+    }
+  ]
 }

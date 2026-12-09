@@ -1,7 +1,19 @@
 import z from "zod";
 
+const sqliteFileName = z
+  .string()
+  .trim()
+  .min(1, "DB_FILE_NAME is required")
+  .max(255, "DB_FILE_NAME must be 255 characters or fewer")
+  .regex(
+    /^[A-Za-z0-9_-][A-Za-z0-9._-]*\.(sqlite)$/i,
+    "DB_FILE_NAME must be a plain file name ending in .sqlite",
+  );
+
 const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(3000),
+  // DB
+  DB_FILE_NAME: sqliteFileName.default("db.sqlite"),
   // providers
   OPENROUTER_API_KEY: z.string().min(1, "OPENROUTER_API_KEY is required"),
   // tools

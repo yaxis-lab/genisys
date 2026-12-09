@@ -2,7 +2,11 @@
   "name": "default_layer",
   "private": true,
   "scripts": {
-    "dev": "bun src/api/app.ts --watch"
+    "dev": "bun --watch src/index.ts",
+    "start": "bun src/index.ts",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:studio": "drizzle-kit studio"
   },
   "workspaces": [
     "apps/*",

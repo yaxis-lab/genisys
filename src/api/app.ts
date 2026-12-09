@@ -1,13 +1,12 @@
-import { env } from "@/env";
-import { Context, Hono } from "hono";
+import { type Context, Hono } from "hono";
+import { logger } from "hono/logger";
 
 const app = new Hono();
+
+app.use(logger());
 
 app.get("/health", async (c: Context) => {
   return c.text("OK");
 });
 
-export default {
-  port: env.PORT,
-  fetch: app.fetch,
-};
+export default app;
