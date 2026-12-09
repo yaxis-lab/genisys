@@ -1,8 +1,10 @@
 import type { Context } from "hono";
+import { and, asc, like, type SQL } from "drizzle-orm";
 import type {
   ListModelsQuerySchema,
   ProviderIdSchema,
 } from "@/api/v1/validators/providers";
+import { decodeCursor, keysetAfter, toPage } from "@/api/v1/pagination";
 import db from "@/db";
 import { modelTable } from "@/db/schema/providers";
 
@@ -12,17 +14,34 @@ export async function getModels(
   query: ListModelsQuerySchema,
 ) {
   try {
-    const providerId = param.providerId;
-    const limit = query.limit;
-    const cursor = query.cursor;
+    const cursor = query.cursor ? decodeCursor(query.cursor) : null;
+    const filters: SQL[] = [];
 
-    const models = await db.select().from(modelTable);
+    if (query.search) {
+      filters.push(like(modelTable.name, `%${query.search}%`));
+    }
+
+    if (cursor) {
+      filters.push(
+        keysetAfter([modelTable.name, modelTable.id], [String(cursor.name), String(cursor.id)]),
+      );
+    }
+
+    const rows = await db
+      .select()
+      .from(modelTable)
+      .where(filters.length > 0 ? and(...filters) : undefined)
+      .orderBy(asc(modelTable.name))
+      .limit(query.limit + 1);
+
+    const page = toPage(rows, query.limit, (row) => ({ name: row.name, id: row.id }));
 
     return c.json({
       success: true,
-      data: models,
+      data: page.data,
       error: null,
-      message: "",
+      message: "success",
+      pagination: page.pagination,
     });
   } catch (error) {
     return c.json(
