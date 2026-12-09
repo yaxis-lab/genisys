@@ -1,6 +1,7 @@
 {
   "name": "default_layer",
   "private": true,
+  "workspaces": ["apps/*", "packages/*"],
   "devDependencies": {
     "@types/bun": "latest"
   },
