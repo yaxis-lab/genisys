@@ -26,5 +26,5 @@
       "@/*": ["./*"]
     }
   },
-  "include": ["src", "lib", "utils"]
+  "include": ["src", "components", "hooks", "lib", "utils"]
 }
