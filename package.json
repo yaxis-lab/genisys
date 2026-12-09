@@ -1,15 +1,25 @@
 {
   "name": "default_layer",
   "private": true,
-  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "dev": "bun src/api/app.ts --watch"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "devDependencies": {
-    "@types/bun": "latest"
+    "@types/bun": "latest",
+    "drizzle-kit": "^1.0.0-rc.6"
   },
   "peerDependencies": {
     "typescript": "^7.0.2"
   },
   "dependencies": {
     "@openrouter/sdk": "^1.5.127",
-    "firecrawl": "^4.57.0"
+    "drizzle-orm": "^1.0.0-rc.6",
+    "firecrawl": "^4.57.0",
+    "hono": "^5.0.0",
+    "zod": "^4.6.7"
   }
 }
