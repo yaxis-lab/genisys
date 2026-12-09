@@ -64,7 +64,7 @@ const efforts = [
   { id: "high", name: "High" },
 ];
 
-export function PromptInputDemo() {
+export function PromptInput() {
   const [text, setText] = React.useState("");
   const [files, setFiles] = React.useState<AttachmentFile[]>([]);
   const [model, setModel] = React.useState(models[0].id);
@@ -103,7 +103,7 @@ export function PromptInputDemo() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-lg py-6">
+    <div className="mx-auto w-full max-w-3xl py-6">
       <form ref={formRef} onSubmit={onSubmit}>
         <input
           ref={inputRef}
