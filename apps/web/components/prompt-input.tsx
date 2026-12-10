@@ -38,13 +38,17 @@ type AttachmentFile = {
   name: string;
 };
 
+export interface PromptInputProps {
+  sessionId: string | undefined;
+}
+
 const efforts = [
   { id: "low", name: "Low" },
   { id: "medium", name: "Medium" },
   { id: "high", name: "High" },
 ];
 
-export function PromptInput() {
+export function PromptInput({ sessionId }: PromptInputProps) {
   const [text, setText] = React.useState("");
   const [files, setFiles] = React.useState<AttachmentFile[]>([]);
   const { models, isLoading } = useGetModels();
@@ -89,6 +93,10 @@ export function PromptInput() {
     event.preventDefault();
     if (!canSend) {
       return;
+    }
+
+    if (sessionId) {
+      console.log({ sessionId });
     }
 
     setText("");

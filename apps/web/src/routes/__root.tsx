@@ -1,17 +1,18 @@
 import { Link, Outlet, createRootRoute } from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { SidebarProvider } from "@/components/ui/sidebar";
+import AppSidebar from "@/components/app-sidebar";
 
 function RootLayout() {
   return (
     <TooltipProvider>
-      <div className="p-2 flex gap-2">
-        <Link to="/" className="[&.active]:font-bold">
-          Home
-        </Link>{" "}
-      </div>
-      <hr />
-      <Outlet />
+      <SidebarProvider>
+        <AppSidebar />
+        <div className="w-full p-1">
+          <Outlet />
+        </div>
+      </SidebarProvider>
       <TanStackRouterDevtools />
     </TooltipProvider>
   );
