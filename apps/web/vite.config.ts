@@ -3,6 +3,9 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
+const apiPort = process.env.DEV_API_PORT ?? "8000";
+const apiToken = process.env.API_TOKEN ?? "";
+
 export default defineConfig({
   base: "./",
   plugins: [react(), tailwindcss()],
@@ -13,5 +16,13 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    strictPort: true,
+    proxy: {
+      "/api": {
+        target: `http://127.0.0.1:${apiPort}`,
+        changeOrigin: false,
+        headers: apiToken ? { "x-api-token": apiToken } : undefined,
+      },
+    },
   },
 });

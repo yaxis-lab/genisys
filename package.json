@@ -2,7 +2,9 @@
   "name": "default_layer",
   "private": true,
   "scripts": {
-    "dev": "bun --watch src/index.ts",
+    "dev": "bun scripts/dev.ts",
+    "dev:api": "bun --watch src/index.ts",
+    "dev:web": "bun --cwd apps/web dev",
     "start": "bun src/index.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",

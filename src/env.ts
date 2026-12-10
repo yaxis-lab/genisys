@@ -11,7 +11,9 @@ const sqliteFileName = z
   );
 
 const envSchema = z.object({
-  PORT: z.coerce.number().int().positive().default(3000),
+  // server
+  PORT: z.coerce.number().int().min(0).max(65535).default(0),
+  API_TOKEN: z.string().min(16, "API_TOKEN must be at least 16 characters").optional(),
   // DB
   DB_FILE_NAME: sqliteFileName.default("db.sqlite"),
   // providers

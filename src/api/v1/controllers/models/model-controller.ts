@@ -1,18 +1,18 @@
 import type { Context } from "hono";
 import { and, asc, like, type SQL } from "drizzle-orm";
-import type {
-  ListModelsQuerySchema,
-  ProviderIdSchema,
-} from "@/api/v1/validators/providers";
+import type { ListModelsQuerySchema } from "@/api/v1/validators/providers";
 import { decodeCursor, keysetAfter, toPage } from "@/api/v1/pagination";
 import db from "@/db";
 import { modelTable } from "@/db/schema/providers";
 
-export async function getModels(
-  c: Context,
-  param: ProviderIdSchema,
-  query: ListModelsQuerySchema,
-) {
+export interface GroupedModel {
+  id: string;
+  name: string;
+  modelId: string;
+  active: boolean | null;
+}
+
+export async function getModels(c: Context, query: ListModelsQuerySchema) {
   try {
     const cursor = query.cursor ? decodeCursor(query.cursor) : null;
     const filters: SQL[] = [];
@@ -23,7 +23,10 @@ export async function getModels(
 
     if (cursor) {
       filters.push(
-        keysetAfter([modelTable.name, modelTable.id], [String(cursor.name), String(cursor.id)]),
+        keysetAfter(
+          [modelTable.name, modelTable.id],
+          [String(cursor.name), String(cursor.id)],
+        ),
       );
     }
 
@@ -31,10 +34,13 @@ export async function getModels(
       .select()
       .from(modelTable)
       .where(filters.length > 0 ? and(...filters) : undefined)
-      .orderBy(asc(modelTable.name))
+      .orderBy(asc(modelTable.name), asc(modelTable.id))
       .limit(query.limit + 1);
 
-    const page = toPage(rows, query.limit, (row) => ({ name: row.name, id: row.id }));
+    const page = toPage(rows, query.limit, (row) => ({
+      name: row.name,
+      id: row.id,
+    }));
 
     return c.json({
       success: true,

@@ -1,5 +1,3 @@
-"use client";
-
 import * as React from "react";
 import {
   ArrowUpIcon,
@@ -33,30 +31,12 @@ import {
   InputGroupButton,
   InputGroupTextarea,
 } from "@/components/ui/input-group";
+import { useGetModels } from "@/hooks/providers";
 
 type AttachmentFile = {
   id: string;
   name: string;
 };
-
-const providers = [
-  {
-    name: "OpenAI",
-    models: [
-      { id: "gpt-5", name: "GPT-5" },
-      { id: "gpt-5-mini", name: "GPT-5 mini" },
-    ],
-  },
-  {
-    name: "Anthropic",
-    models: [
-      { id: "claude-sonnet-4-5", name: "Claude Sonnet 4.5" },
-      { id: "claude-haiku-4-5", name: "Claude Haiku 4.5" },
-    ],
-  },
-];
-
-const models = providers.flatMap((provider) => provider.models);
 
 const efforts = [
   { id: "low", name: "Low" },
@@ -67,14 +47,43 @@ const efforts = [
 export function PromptInput() {
   const [text, setText] = React.useState("");
   const [files, setFiles] = React.useState<AttachmentFile[]>([]);
-  const [model, setModel] = React.useState(models[0].id);
+  const { models, isLoading } = useGetModels();
+  const [model, setModel] = React.useState(models[0]?.id);
   const [effort, setEffort] = React.useState(efforts[1].id);
   const formRef = React.useRef<HTMLFormElement>(null);
   const inputRef = React.useRef<HTMLInputElement>(null);
-  const currentModel = models.find((item) => item.id === model) ?? models[0];
+  const currentModel = models.find((item) => item.id === model);
   const currentEffort =
     efforts.find((item) => item.id === effort) ?? efforts[1];
   const canSend = text.trim().length > 0;
+
+  React.useEffect(() => {
+    if (!model && models.length > 0) {
+      setModel(models[0].id);
+    }
+  }, [models]);
+
+  const groupedModels = React.useMemo(() => {
+    const grouped = models?.reduce<
+      Record<
+        string,
+        {
+          name: string;
+          modelId: string;
+          active: boolean | null;
+          id: string;
+        }[]
+      >
+    >((acc, { organization, ...model }) => {
+      const key = organization ?? "Miscellaneous";
+
+      (acc[key] ??= []).push(model);
+
+      return acc;
+    }, {});
+
+    return grouped;
+  }, [models]);
 
   function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -168,33 +177,39 @@ export function PromptInput() {
                   <InputGroupButton
                     size="sm"
                     variant="outline"
-                    aria-label={`Model: ${currentModel.name}`}
+                    disabled={isLoading}
+                    aria-label={`Model: ${currentModel?.name ?? ""}`}
                     className="ml-auto"
                   >
-                    {currentModel.name}
+                    {currentModel?.name}
                     <ChevronDownIcon />
                   </InputGroupButton>
                 }
               />
-              <DropdownMenuContent align="start" className="w-48">
-                <DropdownMenuRadioGroup value={model} onValueChange={setModel}>
-                  {providers.map((provider, index) => (
-                    <React.Fragment key={provider.name}>
-                      {index > 0 && <DropdownMenuSeparator />}
-                      <DropdownMenuGroup>
-                        <DropdownMenuLabel>{provider.name}</DropdownMenuLabel>
-                        {provider.models.map((item) => (
-                          <DropdownMenuRadioItem
-                            key={item.id}
-                            value={item.id}
-                            closeOnClick
-                          >
-                            {item.name}
-                          </DropdownMenuRadioItem>
-                        ))}
-                      </DropdownMenuGroup>
-                    </React.Fragment>
-                  ))}
+              <DropdownMenuContent align="start" className="w-64">
+                <DropdownMenuRadioGroup
+                  value={model ?? models[0]?.id}
+                  onValueChange={setModel}
+                >
+                  {Object.entries(groupedModels).map(
+                    ([organization, models], index) => (
+                      <React.Fragment key={organization}>
+                        {index > 0 && <DropdownMenuSeparator />}
+                        <DropdownMenuGroup>
+                          <DropdownMenuLabel>{organization}</DropdownMenuLabel>
+                          {models.map((item) => (
+                            <DropdownMenuRadioItem
+                              key={item.id}
+                              value={item.id}
+                              closeOnClick
+                            >
+                              {item.name}
+                            </DropdownMenuRadioItem>
+                          ))}
+                        </DropdownMenuGroup>
+                      </React.Fragment>
+                    ),
+                  )}
                 </DropdownMenuRadioGroup>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -204,6 +219,7 @@ export function PromptInput() {
                   <InputGroupButton
                     size="sm"
                     variant="outline"
+                    disabled={isLoading}
                     aria-label={`Effort: ${currentEffort.name}`}
                   >
                     <span className="text-muted-foreground">Effort</span>
