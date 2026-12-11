@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { validationHook } from "@/api/v1/validation-hook";
 import { getModels } from "@/api/v1/controllers/models/model-controller";
-import { listModelsQuerySchema } from "@/api/v1/validators/providers";
+import { listModelsQuerySchema } from "@/api/v1/validators/models";
 
 export const modelRouter = new Hono();
 
