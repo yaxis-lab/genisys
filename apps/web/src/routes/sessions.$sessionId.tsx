@@ -1,9 +1,158 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { ArrowLeftIcon, SquareIcon, WrenchIcon } from "lucide-react";
+import { PromptInput } from "@/components/prompt-input";
+import { Bubble, BubbleContent } from "@/components/ui/bubble";
+import { Button } from "@/components/ui/button";
+import { Message, MessageContent } from "@/components/ui/message";
+import {
+  MessageScroller,
+  MessageScrollerButton,
+  MessageScrollerContent,
+  MessageScrollerItem,
+  MessageScrollerProvider,
+  MessageScrollerViewport,
+} from "@/components/ui/message-scroller";
+import {
+  Trace,
+  TraceCollapsible,
+  TraceCollapsibleContent,
+  TraceCollapsibleTrigger,
+  TraceIcon,
+  TraceLine,
+  TraceTitle,
+} from "@/components/ui/trace";
+import { useSessionStream } from "@/hooks/use-session-stream";
+import type { ChatItem } from "@/lib/session-stream";
 
 export const Route = createFileRoute("/sessions/$sessionId")({
   component: SessionPage,
 });
 
 function SessionPage() {
-  return <div className="w-full h-full p-8">Hello "/sessions/$sessionId"!</div>;
+  const { sessionId } = Route.useParams();
+  const { items, status, error, send, stop } = useSessionStream(sessionId);
+  const navigate = useNavigate();
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <header className="flex items-center gap-2 border-b px-3 py-2">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Back to home"
+          onClick={() => void navigate({ to: "/" })}
+        >
+          <ArrowLeftIcon />
+        </Button>
+        <span className="text-sm text-muted-foreground">
+          {sessionId.slice(0, 8)}
+        </span>
+        {status === "streaming" ? (
+          <Button variant="outline" size="sm" className="ml-auto" onClick={stop}>
+            <SquareIcon />
+            Stop
+          </Button>
+        ) : null}
+      </header>
+
+      <div className="flex min-h-0 flex-1 flex-col">
+        <MessageScrollerProvider autoScroll defaultScrollPosition="end">
+          <MessageScroller>
+            <MessageScrollerViewport>
+              <MessageScrollerContent className="mx-auto w-full max-w-3xl px-6 py-6">
+                {items.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    No reply in this session yet. Send a prompt to start one.
+                  </p>
+                ) : (
+                  items.map((item) => (
+                    <MessageScrollerItem key={item.id} messageId={item.id}>
+                      <ItemView item={item} />
+                    </MessageScrollerItem>
+                  ))
+                )}
+                {status === "error" && error ? (
+                  <p className="text-sm text-destructive">{error}</p>
+                ) : null}
+              </MessageScrollerContent>
+            </MessageScrollerViewport>
+            <MessageScrollerButton />
+          </MessageScroller>
+        </MessageScrollerProvider>
+      </div>
+
+      <div className="mx-auto w-full max-w-3xl px-4 pb-4">
+        <PromptInput onSend={send} disabled={status === "streaming"} />
+      </div>
+    </div>
+  );
+}
+
+function ItemView({ item }: { item: ChatItem }) {
+  if (item.kind === "user") {
+    return (
+      <Message align="end">
+        <MessageContent>
+          <Bubble align="end">
+            <BubbleContent className="whitespace-pre-wrap">
+              {item.text}
+            </BubbleContent>
+          </Bubble>
+        </MessageContent>
+      </Message>
+    );
+  }
+
+  if (item.kind === "tool") {
+    return <ToolTrace item={item} />;
+  }
+
+  return (
+    <Message>
+      <MessageContent>
+        <Bubble variant="ghost">
+          <BubbleContent className="whitespace-pre-wrap">
+            {item.text || (
+              <span className="text-muted-foreground">Thinking…</span>
+            )}
+          </BubbleContent>
+        </Bubble>
+      </MessageContent>
+    </Message>
+  );
+}
+
+function ToolTrace({ item }: { item: Extract<ChatItem, { kind: "tool" }> }) {
+  return (
+    <Trace>
+      <TraceCollapsible>
+        <TraceCollapsibleTrigger>
+          <TraceLine
+            status={
+              item.status === "running"
+                ? "running"
+                : item.status === "error"
+                  ? "error"
+                  : undefined
+            }
+          >
+            <TraceIcon>
+              <WrenchIcon />
+            </TraceIcon>
+            <TraceTitle>{item.name}</TraceTitle>
+          </TraceLine>
+        </TraceCollapsibleTrigger>
+        <TraceCollapsibleContent>
+          <pre className="text-xs whitespace-pre-wrap break-all">
+            {item.args}
+          </pre>
+          {item.result ? (
+            <pre className="mt-2 text-xs whitespace-pre-wrap break-all">
+              {item.result}
+            </pre>
+          ) : null}
+        </TraceCollapsibleContent>
+      </TraceCollapsible>
+    </Trace>
+  );
 }

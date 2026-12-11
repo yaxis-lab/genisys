@@ -7,9 +7,9 @@ import AppSidebar from "@/components/app-sidebar";
 function RootLayout() {
   return (
     <TooltipProvider>
-      <SidebarProvider>
+      <SidebarProvider className="h-svh min-h-0">
         <AppSidebar />
-        <div className="w-full p-1">
+        <div className="flex min-h-0 w-full flex-1 flex-col p-1">
           <Outlet />
         </div>
       </SidebarProvider>

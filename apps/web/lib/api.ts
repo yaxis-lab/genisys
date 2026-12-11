@@ -54,4 +54,29 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   return body as T;
 }
 
+export async function apiResponse(
+  path: string,
+  init: RequestInit = {},
+): Promise<Response> {
+  const response = await fetch(`${baseUrl}${path}`, {
+    ...init,
+    headers: {
+      ...(token ? { "X-Api-Token": token } : {}),
+      ...init.headers,
+    },
+  });
+
+  if (response.ok) {
+    return response;
+  }
+
+  const body: unknown = await response.json().catch(() => null);
+
+  throw new ApiError(
+    errorMessage(body, response.status),
+    response.status,
+    body,
+  );
+}
+
 export const apiBaseUrl = baseUrl;

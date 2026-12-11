@@ -4,12 +4,19 @@ import { scrape } from "@/tools/web";
 import { tools } from "@/tools";
 import { env } from "@/env";
 
-async function run(messages: Message[]) {
+export type AgentEvent =
+  | { type: "text"; text: string }
+  | { type: "tool_call"; id: string; name: string; args: string }
+  | { type: "tool_result"; id: string; name: string; content: string };
+
+export async function* streamAgent(
+  messages: Message[],
+): AsyncGenerator<AgentEvent> {
   let totalToolCalls = 0;
   const maxToolCalls = env.MAX_TOOL_CALLS;
 
   while (true) {
-    if (totalToolCalls > maxToolCalls) break;
+    if (totalToolCalls > maxToolCalls) return;
 
     const stream = await streamChatCompletion({
       model: "nvidia/nemotron-3.5-super-vl:free",
@@ -17,7 +24,6 @@ async function run(messages: Message[]) {
       tools: parseTools(tools),
     });
 
-    let response = "";
     let toolCalls: Record<
       number,
       { id: string; name: string; arguments: string }
@@ -27,9 +33,7 @@ async function run(messages: Message[]) {
       const delta = chunk.choices[0]?.delta;
 
       if (delta?.content) {
-        const content = delta.content;
-        response += content;
-        process.stdout.write(content);
+        yield { type: "text", text: delta.content };
       }
 
       if (delta?.toolCalls) {
@@ -54,47 +58,48 @@ async function run(messages: Message[]) {
           }
         }
       }
-
-      if (chunk.usage) {
-      }
     }
 
     const requestedTools = Object.values(toolCalls);
-    if (requestedTools.length === 0) {
-      return;
-    }
+    if (requestedTools.length === 0) return;
 
     totalToolCalls = totalToolCalls + requestedTools.length;
 
     for (const call of requestedTools) {
       const tool = tools.find((tool) => tool.name === call.name);
       if (!tool) continue;
+
+      yield {
+        type: "tool_call",
+        id: call.id,
+        name: call.name,
+        args: call.arguments,
+      };
+
       try {
         const args = JSON.parse(call.arguments);
         if (call.name === "scrape") {
           const result = await scrape(args);
-          const toolMessage = new Message({
-            role: "tool",
-            content: JSON.stringify(result),
-            name: call.name,
-            toolCallId: call.id,
-          });
-          messages.push(toolMessage);
+          const content = JSON.stringify(result);
+          messages.push(
+            new Message({
+              role: "tool",
+              content,
+              name: call.name,
+              toolCallId: call.id,
+            }),
+          );
+          yield { type: "tool_result", id: call.id, name: call.name, content };
         }
       } catch (error) {}
     }
   }
 }
 
-const messsages: Message[] = [
-  {
-    role: "system",
-    content: "You are a friendly assistant.",
-  },
-  {
-    role: "user",
-    content:
-      "Use the scrape tool to scrape https://books.toscrape.com/ and return the output",
-  },
-];
-run(messsages);
+export async function run(messages: Message[]) {
+  for await (const event of streamAgent(messages)) {
+    if (event.type === "text") {
+      process.stdout.write(event.text);
+    }
+  }
+}

@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useNavigate, useParams } from "@tanstack/react-router";
 import {
   ArrowUpIcon,
   ChevronDownIcon,
@@ -6,7 +7,8 @@ import {
   PlusIcon,
   XIcon,
 } from "lucide-react";
-
+import { startSessionStream } from "@/lib/session-stream";
+import { useGetModels } from "@/hooks/providers";
 import {
   Attachment,
   AttachmentAction,
@@ -31,16 +33,11 @@ import {
   InputGroupButton,
   InputGroupTextarea,
 } from "@/components/ui/input-group";
-import { useGetModels } from "@/hooks/providers";
 
 type AttachmentFile = {
   id: string;
   name: string;
 };
-
-export interface PromptInputProps {
-  sessionId: string | undefined;
-}
 
 const efforts = [
   { id: "low", name: "Low" },
@@ -48,7 +45,11 @@ const efforts = [
   { id: "high", name: "High" },
 ];
 
-export function PromptInput({ sessionId }: PromptInputProps) {
+export function PromptInput() {
+  const navigate = useNavigate();
+  const { sessionId } = useParams({
+    strict: false,
+  });
   const [text, setText] = React.useState("");
   const [files, setFiles] = React.useState<AttachmentFile[]>([]);
   const { models, isLoading } = useGetModels();
@@ -89,14 +90,21 @@ export function PromptInput({ sessionId }: PromptInputProps) {
     return grouped;
   }, [models]);
 
-  function onSubmit(event: React.FormEvent<HTMLFormElement>) {
+  function onSubmit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canSend) {
       return;
     }
 
     if (sessionId) {
-      console.log({ sessionId });
+      void startSessionStream(sessionId, text);
+    } else {
+      const newSessionId = crypto.randomUUID();
+      void startSessionStream(newSessionId, text);
+      void navigate({
+        to: "/sessions/$sessionId",
+        params: { sessionId: newSessionId },
+      });
     }
 
     setText("");

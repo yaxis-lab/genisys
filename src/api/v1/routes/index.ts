@@ -5,4 +5,4 @@ import { sessionRouter } from "@/api/v1/routes/session";
 export const v1Router = new Hono();
 
 v1Router.route("/models", modelRouter);
-v1Router.route("/session", sessionRouter);
+v1Router.route("/sessions", sessionRouter);
