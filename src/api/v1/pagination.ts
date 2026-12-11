@@ -1,7 +1,7 @@
-import { and, eq, gt, or, type SQL } from "drizzle-orm";
+import { and, eq, gt, lt, or, type SQL } from "drizzle-orm";
 import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 
-export type CursorValue = string | number;
+export type CursorValue = string | number | Date;
 export type Cursor = Record<string, CursorValue>;
 
 export interface Page<T> {
@@ -52,6 +52,17 @@ export function keysetAfter(columns: AnySQLiteColumn[], cursor: CursorValue[]): 
       and(
         ...columns.slice(0, index).map((prior, position) => eq(prior, cursor[position]!)),
         gt(column, cursor[index]!),
+      ),
+    ),
+  )!;
+}
+
+export function keysetBefore(columns: AnySQLiteColumn[], cursor: CursorValue[]): SQL {
+  return or(
+    ...columns.map((column, index) =>
+      and(
+        ...columns.slice(0, index).map((prior, position) => eq(prior, cursor[position]!)),
+        lt(column, cursor[index]!),
       ),
     ),
   )!;

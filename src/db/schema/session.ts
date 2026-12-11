@@ -41,6 +41,15 @@ export const conversationTable = t.sqliteTable(
     conversationId: t.text("conversation_id").notNull().unique(),
     role: t.text("role").notNull(),
     content: t.text("content", { mode: "json" }).notNull(),
+
+    createdAt: t
+      .integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+    updatedAt: t
+      .integer("updated_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
   },
   (tb) => [t.primaryKey({ columns: [tb.id] })],
 );

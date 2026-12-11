@@ -1,6 +1,8 @@
+import { useEffect, useMemo, useRef } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ArrowLeftIcon, SquareIcon, WrenchIcon } from "lucide-react";
 import { PromptInput } from "@/components/prompt-input";
+import { MarkdownText } from "@/components/assistant-ui/markdown-text";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Button } from "@/components/ui/button";
 import { Message, MessageContent } from "@/components/ui/message";
@@ -21,8 +23,12 @@ import {
   TraceLine,
   TraceTitle,
 } from "@/components/ui/trace";
-import { useSessionStream } from "@/hooks/use-session-stream";
-import type { ChatItem } from "@/lib/session-stream";
+import {
+  useInfiniteConversation,
+  useSessionStream,
+  type ConversationMessage,
+} from "@/hooks/use-session";
+import { clearSession, type ChatItem } from "@/lib/session-stream";
 
 export const Route = createFileRoute("/sessions/$sessionId")({
   component: SessionPage,
@@ -30,8 +36,33 @@ export const Route = createFileRoute("/sessions/$sessionId")({
 
 function SessionPage() {
   const { sessionId } = Route.useParams();
-  const { items, status, error, send, stop } = useSessionStream(sessionId);
+  const { messages, hasMore, loadMore, refresh } = useInfiniteConversation({
+    sessionId,
+  });
+  const { items: liveItems, status, error, startedAt, stop } =
+    useSessionStream(sessionId);
   const navigate = useNavigate();
+  const wasStreaming = useRef(false);
+
+  useEffect(() => {
+    if (wasStreaming.current && status !== "streaming") {
+      void (async () => {
+        await refresh();
+        clearSession(sessionId);
+      })();
+    }
+
+    wasStreaming.current = status === "streaming";
+  }, [status, refresh, sessionId]);
+
+  const items = useMemo(() => {
+    const history = [...messages]
+      .filter((message) => startedAt === null || message.createdAt < startedAt)
+      .reverse()
+      .map(toChatItem);
+
+    return [...history, ...liveItems];
+  }, [messages, liveItems, startedAt]);
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -60,6 +91,14 @@ function SessionPage() {
           <MessageScroller>
             <MessageScrollerViewport>
               <MessageScrollerContent className="mx-auto w-full max-w-3xl px-6 py-6">
+                {hasMore ? (
+                  <div className="flex justify-center">
+                    <Button variant="ghost" size="sm" onClick={loadMore}>
+                      Load older messages
+                    </Button>
+                  </div>
+                ) : null}
+
                 {items.length === 0 ? (
                   <p className="text-sm text-muted-foreground">
                     No reply in this session yet. Send a prompt to start one.
@@ -71,6 +110,7 @@ function SessionPage() {
                     </MessageScrollerItem>
                   ))
                 )}
+
                 {status === "error" && error ? (
                   <p className="text-sm text-destructive">{error}</p>
                 ) : null}
@@ -82,10 +122,23 @@ function SessionPage() {
       </div>
 
       <div className="mx-auto w-full max-w-3xl px-4 pb-4">
-        <PromptInput onSend={send} disabled={status === "streaming"} />
+        <PromptInput />
       </div>
     </div>
   );
+}
+
+function toChatItem(message: ConversationMessage): ChatItem {
+  if (message.role === "user") {
+    return { kind: "user", id: message.id, text: message.content };
+  }
+
+  return {
+    kind: "assistant",
+    id: message.id,
+    text: message.content,
+    closed: true,
+  };
 }
 
 function ItemView({ item }: { item: ChatItem }) {
@@ -110,9 +163,11 @@ function ItemView({ item }: { item: ChatItem }) {
   return (
     <Message>
       <MessageContent>
-        <Bubble variant="ghost">
-          <BubbleContent className="whitespace-pre-wrap">
-            {item.text || (
+        <Bubble variant="ghost" className="w-full">
+          <BubbleContent className="w-full max-w-full px-0 py-0">
+            {item.text ? (
+              <MarkdownText text={item.text} streaming={!item.closed} />
+            ) : (
               <span className="text-muted-foreground">Thinking…</span>
             )}
           </BubbleContent>

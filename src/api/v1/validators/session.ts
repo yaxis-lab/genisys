@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { paginationQuerySchema } from "./pagination";
 
 export const sessionIdSchema = z.object({
   sessionId: z.uuid({
@@ -19,3 +20,11 @@ export const conversationBodySchema = z.object({
     .max(12000, { error: "prompt must be at most 12000 characters" }),
 });
 export type ConversationBodySchema = z.infer<typeof conversationBodySchema>;
+
+export const listSessionConversationSchema = paginationQuerySchema(
+  "createdAt",
+  "id",
+);
+export type ListSessionConversationSchema = z.infer<
+  typeof listSessionConversationSchema
+>;

@@ -18,9 +18,10 @@ export interface SessionState {
   status: StreamStatus;
   items: ChatItem[];
   error: string | null;
+  startedAt: number | null;
 }
 
-const EMPTY: SessionState = { status: "idle", items: [], error: null };
+const EMPTY: SessionState = { status: "idle", items: [], error: null, startedAt: null };
 
 const states = new Map<string, SessionState>();
 const listeners = new Map<string, Set<() => void>>();
@@ -67,6 +68,23 @@ export function stopSession(sessionId: string) {
   );
 }
 
+export function clearSession(sessionId: string) {
+  update(sessionId, (state) => {
+    const failed = state.status === "error";
+
+    if (!failed && state.items.length === 0 && state.startedAt === null) {
+      return state;
+    }
+
+    return {
+      status: failed ? "error" : "idle",
+      items: [],
+      error: state.error,
+      startedAt: null,
+    };
+  });
+}
+
 export async function startSessionStream(sessionId: string, prompt: string) {
   if (controllers.has(sessionId)) return;
 
@@ -76,6 +94,7 @@ export async function startSessionStream(sessionId: string, prompt: string) {
   write(sessionId, {
     status: "streaming",
     error: null,
+    startedAt: Date.now(),
     items: [
       ...getSessionState(sessionId).items,
       { kind: "user", id: crypto.randomUUID(), text: prompt },
