@@ -1,9 +1,15 @@
 import { streamChatCompletion, parseTools } from "@/providers/openrouter";
 import { Message } from "@/chat";
 import { scrape } from "@/tools/web";
+import { terminal } from "@/tools/terminal";
 import { tools } from "@/tools";
 import { env } from "@/env";
 import type { ToolResult } from "@/types";
+
+const handlers: Record<string, (args: any) => Promise<ToolResult>> = {
+  scrape,
+  terminal,
+};
 
 export type AgentEvent =
   | { type: "text"; text: string }
@@ -79,8 +85,10 @@ export async function* streamAgent(
 
       try {
         const args = JSON.parse(call.arguments);
-        if (call.name === "scrape") {
-          const result = await scrape(args);
+        const handler = handlers[call.name];
+
+        if (handler) {
+          const result = await handler(args);
           const content = JSON.stringify(result);
           messages.push(
             new Message({

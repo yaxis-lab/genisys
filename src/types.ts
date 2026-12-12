@@ -7,7 +7,7 @@ export interface ToolParameters {
     string,
     {
       type: string;
-      format: string;
+      format?: string;
       description: string;
     }
   >;

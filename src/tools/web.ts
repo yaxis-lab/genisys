@@ -1,6 +1,6 @@
 import { Firecrawl } from "firecrawl";
 import { env } from "@/env";
-import type { ToolSchema } from "@/types";
+import type { ToolResult, ToolSchema } from "@/types";
 
 export const firecrawl = new Firecrawl({
   apiUrl: env.FIRECRAWL_API_URL,
@@ -27,7 +27,7 @@ export interface ScrapeOptions {
   url: string;
   format?: ScrapeFormat | undefined | null;
 }
-export async function scrape(options: ScrapeOptions) {
+export async function scrape(options: ScrapeOptions): Promise<ToolResult> {
   try {
     const result = await firecrawl.scrape(options.url, {
       fastMode: true,
@@ -49,4 +49,10 @@ export async function scrape(options: ScrapeOptions) {
       error: "Something went wrong. Try again after sometime.",
     };
   }
+
+  return {
+    success: false,
+    data: null,
+    error: "The page returned no readable content.",
+  };
 }

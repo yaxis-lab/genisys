@@ -125,7 +125,7 @@ function SessionPage() {
               ref={viewportRef}
               onScroll={onViewportScroll}
             >
-              <MessageScrollerContent className="mx-auto w-full max-w-3xl px-6 py-6">
+              <MessageScrollerContent className="mx-auto w-full max-w-3xl p-6">
                 {isLoading && items.length > 0 ? (
                   <div className="flex justify-center py-2">
                     <Spinner className="text-muted-foreground size-4" />
@@ -222,7 +222,7 @@ function ToolTrace({ item }: { item: ConversationMessage }) {
   const result = item.content.data;
 
   return (
-    <Trace>
+    <Trace className="-my-1" >
       <TraceCollapsible>
         <TraceCollapsibleTrigger>
           <TraceLine
