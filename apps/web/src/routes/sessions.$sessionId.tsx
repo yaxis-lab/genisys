@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ArrowLeftIcon, SquareIcon, WrenchIcon } from "lucide-react";
 import { cn } from "cn";
@@ -7,6 +7,7 @@ import { MarkdownText } from "@/components/assistant-ui/markdown-text";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Button } from "@/components/ui/button";
 import { Message, MessageContent } from "@/components/ui/message";
+import { Spinner } from "@/components/ui/spinner";
 import {
   MessageScroller,
   MessageScrollerButton,
@@ -25,13 +26,9 @@ import {
   TraceLine,
   TraceTitle,
 } from "@/components/ui/trace";
-import {
-  useInfiniteConversation,
-  useSessionStream,
-  type ConversationMessage,
-  type ToolMessage,
-} from "@/hooks/use-session";
-import { clearSession, type ChatItem } from "@/lib/session-stream";
+import { useInfiniteConversation, useSessionStream } from "@/hooks/use-session";
+import { clearSession } from "@/lib/session-stream";
+import type { ConversationMessage } from "@/types";
 
 export const Route = createFileRoute("/sessions/$sessionId")({
   component: SessionPage,
@@ -39,13 +36,41 @@ export const Route = createFileRoute("/sessions/$sessionId")({
 
 function SessionPage() {
   const { sessionId } = Route.useParams();
-  const { messages, hasMore, loadMore, refresh } = useInfiniteConversation({
-    sessionId,
-  });
-  const { items: liveItems, status, error, startedAt, stop } =
-    useSessionStream(sessionId);
+  const { messages, hasMore, loadMore, isLoading, isValidating, refresh } =
+    useInfiniteConversation({
+      sessionId,
+    });
+  const {
+    items: liveItems,
+    status,
+    error,
+    startedAt,
+    stop,
+  } = useSessionStream(sessionId);
   const navigate = useNavigate();
   const wasStreaming = useRef(false);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const fetchingOlder = useRef(false);
+
+  const pending = isLoading || isValidating;
+
+  useEffect(() => {
+    if (!pending) fetchingOlder.current = false;
+  }, [pending]);
+
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport || !hasMore || pending) return;
+    if (viewport.scrollHeight <= viewport.clientHeight + 8) loadMore();
+  }, [hasMore, pending, loadMore, messages.length]);
+
+  function onViewportScroll(event: React.UIEvent<HTMLDivElement>) {
+    if (!hasMore || pending || fetchingOlder.current) return;
+    if (event.currentTarget.scrollTop > 64) return;
+
+    fetchingOlder.current = true;
+    loadMore();
+  }
 
   useEffect(() => {
     if (wasStreaming.current && status !== "streaming") {
@@ -61,8 +86,7 @@ function SessionPage() {
   const items = useMemo(() => {
     const history = [...messages]
       .filter((message) => startedAt === null || message.createdAt < startedAt)
-      .reverse()
-      .map(toChatItem);
+      .reverse();
 
     return [...history, ...liveItems];
   }, [messages, liveItems, startedAt]);
@@ -82,7 +106,12 @@ function SessionPage() {
           {sessionId.slice(0, 8)}
         </span>
         {status === "streaming" ? (
-          <Button variant="outline" size="sm" className="ml-auto" onClick={stop}>
+          <Button
+            variant="outline"
+            size="sm"
+            className="ml-auto"
+            onClick={stop}
+          >
             <SquareIcon />
             Stop
           </Button>
@@ -92,13 +121,14 @@ function SessionPage() {
       <div className="flex min-h-0 flex-1 flex-col">
         <MessageScrollerProvider autoScroll defaultScrollPosition="end">
           <MessageScroller>
-            <MessageScrollerViewport>
+            <MessageScrollerViewport
+              ref={viewportRef}
+              onScroll={onViewportScroll}
+            >
               <MessageScrollerContent className="mx-auto w-full max-w-3xl px-6 py-6">
-                {hasMore ? (
-                  <div className="flex justify-center">
-                    <Button variant="ghost" size="sm" onClick={loadMore}>
-                      Load older messages
-                    </Button>
+                {isLoading && items.length > 0 ? (
+                  <div className="flex justify-center py-2">
+                    <Spinner className="text-muted-foreground size-4" />
                   </div>
                 ) : null}
 
@@ -107,9 +137,14 @@ function SessionPage() {
                     No reply in this session yet. Send a prompt to start one.
                   </p>
                 ) : (
-                  items.map((item) => (
+                  items.map((item, index) => (
                     <MessageScrollerItem key={item.id} messageId={item.id}>
-                      <ItemView item={item} />
+                      <ItemView
+                        item={item}
+                        streaming={
+                          status === "streaming" && index === items.length - 1
+                        }
+                      />
                     </MessageScrollerItem>
                   ))
                 )}
@@ -131,44 +166,26 @@ function SessionPage() {
   );
 }
 
-function toChatItem(message: ConversationMessage): ChatItem {
-  if (message.role === "tool") {
-    const payload = message.content as ToolMessage | null;
-
-    return {
-      kind: "tool",
-      id: message.id,
-      name: payload?.name ?? "tool",
-      args: payload?.args ?? "",
-      status: payload?.status ?? "done",
-      result: payload?.result ?? null,
-    };
+function ItemView({
+  item,
+  streaming,
+}: {
+  item: ConversationMessage;
+  streaming: boolean;
+}) {
+  if (item.role === "tool") {
+    return <ToolTrace item={item} />;
   }
 
-  if (message.role === "user") {
-    return {
-      kind: "user",
-      id: message.id,
-      text: typeof message.content === "string" ? message.content : "",
-    };
-  }
+  const text = item.content.data ?? "";
 
-  return {
-    kind: "assistant",
-    id: message.id,
-    text: typeof message.content === "string" ? message.content : "",
-    closed: true,
-  };
-}
-
-function ItemView({ item }: { item: ChatItem }) {
-  if (item.kind === "user") {
+  if (item.role === "user") {
     return (
       <Message align="end">
         <MessageContent>
           <Bubble align="end">
             <BubbleContent className="whitespace-pre-wrap">
-              {item.text}
+              {text}
             </BubbleContent>
           </Bubble>
         </MessageContent>
@@ -176,20 +193,18 @@ function ItemView({ item }: { item: ChatItem }) {
     );
   }
 
-  if (item.kind === "tool") {
-    return <ToolTrace item={item} />;
-  }
-
   return (
     <Message>
       <MessageContent>
         <Bubble variant="ghost" className="w-full">
           <BubbleContent className="w-full max-w-full px-0 py-0">
-            {item.text ? (
-              <MarkdownText text={item.text} streaming={!item.closed} />
-            ) : (
+            {text ? (
+              <MarkdownText text={text} streaming={streaming} />
+            ) : streaming ? (
               <span className="text-muted-foreground">Thinking…</span>
-            )}
+            ) : item.content.error ? (
+              <p className="text-destructive text-sm">{item.content.error}</p>
+            ) : null}
           </BubbleContent>
         </Bubble>
       </MessageContent>
@@ -197,19 +212,24 @@ function ItemView({ item }: { item: ChatItem }) {
   );
 }
 
-function ToolTrace({ item }: { item: Extract<ChatItem, { kind: "tool" }> }) {
-  const args = useMemo(() => formatToolArgs(item.args), [item.args]);
+function ToolTrace({ item }: { item: ConversationMessage }) {
+  const args = useMemo(
+    () => formatToolArgs(item.toolArgs ?? ""),
+    [item.toolArgs],
+  );
   const preview = args.replace(/\s+/g, " ").slice(0, 48);
+  const status = item.toolStatus ?? "done";
+  const result = item.content.data;
 
   return (
     <Trace>
-      <TraceCollapsible defaultOpen>
+      <TraceCollapsible>
         <TraceCollapsibleTrigger>
           <TraceLine
             status={
-              item.status === "running"
+              status === "running"
                 ? "running"
-                : item.status === "error"
+                : status === "error"
                   ? "error"
                   : undefined
             }
@@ -217,56 +237,22 @@ function ToolTrace({ item }: { item: Extract<ChatItem, { kind: "tool" }> }) {
             <TraceIcon>
               <WrenchIcon />
             </TraceIcon>
-            <TraceTitle>{item.name}</TraceTitle>
+            <TraceTitle>{item.toolName ?? "tool"}</TraceTitle>
             <TraceDescription className="min-w-0 shrink truncate font-mono text-xs">
               {preview}
             </TraceDescription>
           </TraceLine>
         </TraceCollapsibleTrigger>
         <TraceCollapsibleContent className="space-y-2 py-1">
-          <OutputBlock label="Arguments" value={args} />
-          {item.result ? (
-            <OutputBlock label="Result" value={item.result} clamp />
-          ) : null}
+          {result ? <OutputBlock label="Result" value={result} /> : null}
         </TraceCollapsibleContent>
       </TraceCollapsible>
     </Trace>
   );
 }
 
-function OutputBlock({
-  label,
-  value,
-  clamp = false,
-}: {
-  label: string;
-  value: string;
-  clamp?: boolean;
-}) {
-  const [expanded, setExpanded] = useState(false);
-  const [overflowing, setOverflowing] = useState(false);
+function OutputBlock({ label, value }: { label: string; value: string }) {
   const ref = useRef<HTMLPreElement>(null);
-  const lineCount = value.split("\n").length;
-
-  useEffect(() => {
-    if (!clamp) {
-      setOverflowing(false);
-      return;
-    }
-
-    const element = ref.current;
-    if (!element) return;
-
-    const measure = () => {
-      setOverflowing(element.scrollHeight - element.clientHeight > 2);
-    };
-
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-
-    return () => observer.disconnect();
-  }, [value, expanded, clamp]);
 
   return (
     <div className="min-w-0">
@@ -276,26 +262,12 @@ function OutputBlock({
       <pre
         ref={ref}
         className={cn(
-          "bg-muted/50 rounded-md border p-2 font-mono text-xs break-words whitespace-pre-wrap",
-          clamp && !expanded && "max-h-24 overflow-hidden",
+          "bg-muted/50 rounded-md px-4 py-3 scroll-py-3 font-mono text-xs wrap-break-word whitespace-pre-wrap",
+          "max-h-24 overflow-y-auto",
         )}
       >
         {value}
       </pre>
-      {clamp && (overflowing || expanded) ? (
-        <Button
-          variant="ghost"
-          size="xs"
-          className="mt-1"
-          onClick={() => setExpanded((open) => !open)}
-        >
-          {expanded
-            ? "Show less"
-            : lineCount > 1
-              ? `Show all ${lineCount} lines`
-              : "Show all"}
-        </Button>
-      ) : null}
     </div>
   );
 }

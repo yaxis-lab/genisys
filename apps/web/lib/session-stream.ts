@@ -1,27 +1,21 @@
 import { apiResponse } from "@/lib/api";
+import type { Content, ConversationMessage } from "@/types";
 
 export type StreamStatus = "idle" | "streaming" | "done" | "stopped" | "error";
 
-export type ChatItem =
-  | { kind: "user"; id: string; text: string }
-  | { kind: "assistant"; id: string; text: string; closed: boolean }
-  | {
-      kind: "tool";
-      id: string;
-      name: string;
-      args: string;
-      status: "running" | "done" | "error";
-      result: string | null;
-    };
-
 export interface SessionState {
   status: StreamStatus;
-  items: ChatItem[];
+  items: ConversationMessage[];
   error: string | null;
   startedAt: number | null;
 }
 
-const EMPTY: SessionState = { status: "idle", items: [], error: null, startedAt: null };
+const EMPTY: SessionState = {
+  status: "idle",
+  items: [],
+  error: null,
+  startedAt: null,
+};
 
 const states = new Map<string, SessionState>();
 const listeners = new Map<string, Set<() => void>>();
@@ -57,6 +51,31 @@ function update(
   if (next !== current) {
     write(sessionId, next);
   }
+}
+
+type ToolFields = Pick<
+  ConversationMessage,
+  "toolCallId" | "toolName" | "toolArgs" | "toolStatus"
+>;
+
+function createMessage(
+  sessionId: string,
+  role: "user" | "assistant" | "tool",
+  content: Content,
+  tool: Partial<ToolFields> = {},
+): ConversationMessage {
+  return {
+    id: crypto.randomUUID(),
+    sessionId,
+    conversationId: crypto.randomUUID(),
+    role,
+    content,
+    toolCallId: tool.toolCallId ?? null,
+    toolName: tool.toolName ?? null,
+    toolArgs: tool.toolArgs ?? null,
+    toolStatus: tool.toolStatus ?? null,
+    createdAt: Date.now(),
+  };
 }
 
 export function stopSession(sessionId: string) {
@@ -97,8 +116,16 @@ export async function startSessionStream(sessionId: string, prompt: string) {
     startedAt: Date.now(),
     items: [
       ...getSessionState(sessionId).items,
-      { kind: "user", id: crypto.randomUUID(), text: prompt },
-      { kind: "assistant", id: crypto.randomUUID(), text: "", closed: false },
+      createMessage(sessionId, "user", {
+        success: true,
+        data: prompt,
+        error: null,
+      }),
+      createMessage(sessionId, "assistant", {
+        success: true,
+        data: "",
+        error: null,
+      }),
     ],
   });
 
@@ -117,9 +144,7 @@ export async function startSessionStream(sessionId: string, prompt: string) {
         ...state,
         status: "error",
         error:
-          error instanceof Error
-            ? error.message
-            : "The reply failed to start.",
+          error instanceof Error ? error.message : "The reply failed to start.",
       }));
     }
   } finally {
@@ -140,9 +165,7 @@ async function consumeStream(response: Response, sessionId: string) {
     throw new Error("The reply stream was empty.");
   }
 
-  const reader = response.body
-    .pipeThrough(new TextDecoderStream())
-    .getReader();
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = "";
 
   for (;;) {
@@ -184,6 +207,16 @@ function applyFrame(sessionId: string, frame: string) {
   applyEvent(sessionId, event, payload);
 }
 
+function withText(item: ConversationMessage, text: string): ConversationMessage {
+  return {
+    ...item,
+    content: {
+      ...item.content,
+      data: (item.content.data ?? "") + text,
+    },
+  };
+}
+
 function applyEvent(sessionId: string, event: string, payload: unknown) {
   if (event === "text") {
     const text = (payload as { text?: string }).text ?? "";
@@ -193,15 +226,19 @@ function applyEvent(sessionId: string, event: string, payload: unknown) {
       const items = [...state.items];
       const last = items.at(-1);
 
-      if (last && last.kind === "assistant" && !last.closed) {
-        items[items.length - 1] = { ...last, text: last.text + text };
+      if (last && last.role === "assistant") {
+        items[items.length - 1] = withText(last, text);
       } else {
-        items.push({
-          kind: "assistant",
-          id: crypto.randomUUID(),
-          text,
-          closed: false,
-        });
+        items.push(
+          withText(
+            createMessage(sessionId, "assistant", {
+              success: true,
+              data: "",
+              error: null,
+            }),
+            text,
+          ),
+        );
       }
 
       return { ...state, items };
@@ -215,17 +252,18 @@ function applyEvent(sessionId: string, event: string, payload: unknown) {
     update(sessionId, (state) => ({
       ...state,
       items: [
-        ...state.items.map((item) =>
-          item.kind === "assistant" ? { ...item, closed: true } : item,
+        ...state.items,
+        createMessage(
+          sessionId,
+          "tool",
+          { success: true, data: null, error: null },
+          {
+            toolCallId: call.id,
+            toolName: call.name,
+            toolArgs: call.args,
+            toolStatus: "running",
+          },
         ),
-        {
-          kind: "tool",
-          id: call.id,
-          name: call.name,
-          args: call.args,
-          status: "running",
-          result: null,
-        },
       ],
     }));
     return;
@@ -237,8 +275,12 @@ function applyEvent(sessionId: string, event: string, payload: unknown) {
     update(sessionId, (state) => ({
       ...state,
       items: state.items.map((item) =>
-        item.kind === "tool" && item.id === result.id
-          ? { ...item, status: "done", result: result.content }
+        item.role === "tool" && item.toolCallId === result.id
+          ? {
+              ...item,
+              toolStatus: "done",
+              content: { success: true, data: result.content, error: null },
+            }
           : item,
       ),
     }));

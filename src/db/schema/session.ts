@@ -25,6 +25,11 @@ export const sessionTable = t.sqliteTable(
   (tb) => [t.primaryKey({ columns: [tb.id] })],
 );
 
+export type Content = {
+  success: boolean;
+  data: string | null;
+  error: string | null;
+};
 export const conversationTable = t.sqliteTable(
   "conversation_table",
   {
@@ -40,7 +45,11 @@ export const conversationTable = t.sqliteTable(
       }),
     conversationId: t.text("conversation_id").notNull().unique(),
     role: t.text("role").notNull(),
-    content: t.text("content", { mode: "json" }).notNull(),
+    content: t.text("content", { mode: "json" }).notNull().$type<Content>(),
+    toolCallId: t.text("tool_call_id"),
+    toolName: t.text("tool_name"),
+    toolArgs: t.text("tool_args"),
+    toolStatus: t.text("tool_status"),
 
     createdAt: t
       .integer("created_at", { mode: "timestamp_ms" })

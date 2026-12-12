@@ -3,11 +3,12 @@ import { Message } from "@/chat";
 import { scrape } from "@/tools/web";
 import { tools } from "@/tools";
 import { env } from "@/env";
+import type { ToolResult } from "@/types";
 
 export type AgentEvent =
   | { type: "text"; text: string }
   | { type: "tool_call"; id: string; name: string; args: string }
-  | { type: "tool_result"; id: string; name: string; content: string };
+  | { type: "tool_result"; id: string; name: string; content?: ToolResult };
 
 export async function* streamAgent(
   messages: Message[],
@@ -89,7 +90,12 @@ export async function* streamAgent(
               toolCallId: call.id,
             }),
           );
-          yield { type: "tool_result", id: call.id, name: call.name, content };
+          yield {
+            type: "tool_result",
+            id: call.id,
+            name: call.name,
+            content: result,
+          };
         }
       } catch (error) {}
     }

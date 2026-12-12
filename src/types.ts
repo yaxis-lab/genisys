@@ -20,7 +20,12 @@ export interface ToolSchema {
   parameters: ToolParameters;
 }
 
+export type ToolResult = {
+  success: boolean;
+  data: any;
+  error: string | null;
+};
+
 /**
  * Agent
  */
-

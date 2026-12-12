@@ -8,22 +8,7 @@ import {
   stopSession,
   subscribeSession,
 } from "@/lib/session-stream";
-
-export interface ToolMessage {
-  toolCallId: string;
-  name: string;
-  args: string;
-  status: "running" | "done" | "error";
-  result: string | null;
-}
-
-export interface ConversationMessage {
-  id: string;
-  sessionId: string;
-  role: string;
-  content: string | ToolMessage | null;
-  createdAt: number;
-}
+import type { ConversationMessage } from "@/types";
 
 export interface ConversationResponse {
   success: boolean;

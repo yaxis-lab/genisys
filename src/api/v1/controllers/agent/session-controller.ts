@@ -67,8 +67,13 @@ export async function getConversation(
       data: page.data.map((row) => ({
         id: row.id,
         sessionId: row.sessionId,
+        conversationId: row.conversationId,
         role: row.role,
-        content: row.content ?? "",
+        content: row.content,
+        toolCallId: row.toolCallId,
+        toolName: row.toolName,
+        toolArgs: row.toolArgs,
+        toolStatus: row.toolStatus,
         createdAt: row.createdAt.getTime(),
       })),
       error: null,
@@ -99,7 +104,7 @@ export async function conversation(c: Context, body: ConversationBodySchema) {
       role: "user",
       conversationId: randomUUID(),
       sessionId: body.sessionId,
-      content: body.prompt,
+      content: { success: true, data: body.prompt, error: null },
     });
   } catch (error) {
     return c.json(
@@ -145,12 +150,14 @@ export async function conversation(c: Context, body: ConversationBodySchema) {
             role: "tool",
             conversationId: randomUUID(),
             sessionId: body.sessionId,
+            toolCallId: event.id,
+            toolName: event.name,
+            toolArgs: event.args,
+            toolStatus: "running",
             content: {
-              toolCallId: event.id,
-              name: event.name,
-              args: event.args,
-              status: "running",
-              result: null,
+              success: true,
+              data: "",
+              error: null,
             },
             createdAt: nextCreatedAt(),
           });
@@ -163,12 +170,14 @@ export async function conversation(c: Context, body: ConversationBodySchema) {
             await db
               .update(conversationTable)
               .set({
+                toolCallId: event.id,
+                toolName: row.name,
+                toolArgs: row.args,
+                toolStatus: "done",
                 content: {
-                  toolCallId: event.id,
-                  name: row.name,
-                  args: row.args,
-                  status: "done",
-                  result: event.content,
+                  success: event.content?.success ?? false,
+                  data: event.content?.data,
+                  error: event.content?.error ?? "",
                 },
                 updatedAt: nextCreatedAt(),
               })
@@ -187,7 +196,11 @@ export async function conversation(c: Context, body: ConversationBodySchema) {
           role: "assistant",
           conversationId: randomUUID(),
           sessionId: body.sessionId,
-          content: response,
+          content: {
+            success: true,
+            data: response,
+            error: null,
+          },
           createdAt: nextCreatedAt(),
         });
 
