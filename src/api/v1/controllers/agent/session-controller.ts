@@ -68,10 +68,7 @@ export async function getConversation(
         id: row.id,
         sessionId: row.sessionId,
         role: row.role,
-        content:
-          typeof row.content === "string"
-            ? row.content
-            : String(row.content ?? ""),
+        content: row.content ?? "",
         createdAt: row.createdAt.getTime(),
       })),
       error: null,
@@ -120,12 +117,63 @@ export async function conversation(c: Context, body: ConversationBodySchema) {
   const messages = [new Message({ role: "user", content: body.prompt })];
 
   return streamSSE(c, async (stream) => {
+    let tick = Date.now();
+    const nextCreatedAt = () => new Date(tick++);
+    const toolRows = new Map<
+      string,
+      { rowId: string; name: string; args: string }
+    >();
+
     try {
       for await (const event of streamAgent(messages)) {
         if (stream.aborted) break;
 
         if (event.type === "text") {
           response += event.text;
+        }
+
+        if (event.type === "tool_call") {
+          const rowId = randomUUID();
+          toolRows.set(event.id, {
+            rowId,
+            name: event.name,
+            args: event.args,
+          });
+
+          await db.insert(conversationTable).values({
+            id: rowId,
+            role: "tool",
+            conversationId: randomUUID(),
+            sessionId: body.sessionId,
+            content: {
+              toolCallId: event.id,
+              name: event.name,
+              args: event.args,
+              status: "running",
+              result: null,
+            },
+            createdAt: nextCreatedAt(),
+          });
+        }
+
+        if (event.type === "tool_result") {
+          const row = toolRows.get(event.id);
+
+          if (row) {
+            await db
+              .update(conversationTable)
+              .set({
+                content: {
+                  toolCallId: event.id,
+                  name: row.name,
+                  args: row.args,
+                  status: "done",
+                  result: event.content,
+                },
+                updatedAt: nextCreatedAt(),
+              })
+              .where(eq(conversationTable.id, row.rowId));
+          }
         }
 
         await stream.writeSSE({
@@ -140,6 +188,7 @@ export async function conversation(c: Context, body: ConversationBodySchema) {
           conversationId: randomUUID(),
           sessionId: body.sessionId,
           content: response,
+          createdAt: nextCreatedAt(),
         });
 
         await stream.writeSSE({ event: "done", data: "{}" });

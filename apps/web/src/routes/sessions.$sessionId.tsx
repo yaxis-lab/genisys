@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ArrowLeftIcon, SquareIcon, WrenchIcon } from "lucide-react";
+import { cn } from "cn";
 import { PromptInput } from "@/components/prompt-input";
 import { MarkdownText } from "@/components/assistant-ui/markdown-text";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
@@ -19,6 +20,7 @@ import {
   TraceCollapsible,
   TraceCollapsibleContent,
   TraceCollapsibleTrigger,
+  TraceDescription,
   TraceIcon,
   TraceLine,
   TraceTitle,
@@ -27,6 +29,7 @@ import {
   useInfiniteConversation,
   useSessionStream,
   type ConversationMessage,
+  type ToolMessage,
 } from "@/hooks/use-session";
 import { clearSession, type ChatItem } from "@/lib/session-stream";
 
@@ -129,14 +132,31 @@ function SessionPage() {
 }
 
 function toChatItem(message: ConversationMessage): ChatItem {
+  if (message.role === "tool") {
+    const payload = message.content as ToolMessage | null;
+
+    return {
+      kind: "tool",
+      id: message.id,
+      name: payload?.name ?? "tool",
+      args: payload?.args ?? "",
+      status: payload?.status ?? "done",
+      result: payload?.result ?? null,
+    };
+  }
+
   if (message.role === "user") {
-    return { kind: "user", id: message.id, text: message.content };
+    return {
+      kind: "user",
+      id: message.id,
+      text: typeof message.content === "string" ? message.content : "",
+    };
   }
 
   return {
     kind: "assistant",
     id: message.id,
-    text: message.content,
+    text: typeof message.content === "string" ? message.content : "",
     closed: true,
   };
 }
@@ -178,9 +198,12 @@ function ItemView({ item }: { item: ChatItem }) {
 }
 
 function ToolTrace({ item }: { item: Extract<ChatItem, { kind: "tool" }> }) {
+  const args = useMemo(() => formatToolArgs(item.args), [item.args]);
+  const preview = args.replace(/\s+/g, " ").slice(0, 48);
+
   return (
     <Trace>
-      <TraceCollapsible>
+      <TraceCollapsible defaultOpen>
         <TraceCollapsibleTrigger>
           <TraceLine
             status={
@@ -195,19 +218,92 @@ function ToolTrace({ item }: { item: Extract<ChatItem, { kind: "tool" }> }) {
               <WrenchIcon />
             </TraceIcon>
             <TraceTitle>{item.name}</TraceTitle>
+            <TraceDescription className="min-w-0 shrink truncate font-mono text-xs">
+              {preview}
+            </TraceDescription>
           </TraceLine>
         </TraceCollapsibleTrigger>
-        <TraceCollapsibleContent>
-          <pre className="text-xs whitespace-pre-wrap break-all">
-            {item.args}
-          </pre>
+        <TraceCollapsibleContent className="space-y-2 py-1">
+          <OutputBlock label="Arguments" value={args} />
           {item.result ? (
-            <pre className="mt-2 text-xs whitespace-pre-wrap break-all">
-              {item.result}
-            </pre>
+            <OutputBlock label="Result" value={item.result} clamp />
           ) : null}
         </TraceCollapsibleContent>
       </TraceCollapsible>
     </Trace>
   );
+}
+
+function OutputBlock({
+  label,
+  value,
+  clamp = false,
+}: {
+  label: string;
+  value: string;
+  clamp?: boolean;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const [overflowing, setOverflowing] = useState(false);
+  const ref = useRef<HTMLPreElement>(null);
+  const lineCount = value.split("\n").length;
+
+  useEffect(() => {
+    if (!clamp) {
+      setOverflowing(false);
+      return;
+    }
+
+    const element = ref.current;
+    if (!element) return;
+
+    const measure = () => {
+      setOverflowing(element.scrollHeight - element.clientHeight > 2);
+    };
+
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+
+    return () => observer.disconnect();
+  }, [value, expanded, clamp]);
+
+  return (
+    <div className="min-w-0">
+      <p className="text-muted-foreground/70 mb-1 text-[11px] font-medium tracking-wide uppercase">
+        {label}
+      </p>
+      <pre
+        ref={ref}
+        className={cn(
+          "bg-muted/50 rounded-md border p-2 font-mono text-xs break-words whitespace-pre-wrap",
+          clamp && !expanded && "max-h-24 overflow-hidden",
+        )}
+      >
+        {value}
+      </pre>
+      {clamp && (overflowing || expanded) ? (
+        <Button
+          variant="ghost"
+          size="xs"
+          className="mt-1"
+          onClick={() => setExpanded((open) => !open)}
+        >
+          {expanded
+            ? "Show less"
+            : lineCount > 1
+              ? `Show all ${lineCount} lines`
+              : "Show all"}
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+function formatToolArgs(args: string) {
+  try {
+    return JSON.stringify(JSON.parse(args), null, 2);
+  } catch {
+    return args;
+  }
 }

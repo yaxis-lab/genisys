@@ -1,8 +1,14 @@
 import "@assistant-ui/react-markdown/styles/dot.css";
+import "katex/dist/katex.min.css";
+import "./markdown.css";
 
 import { cn } from "cn";
+import { useMemo } from "react";
 import Markdown, { type Components } from "react-markdown";
+import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
+import { MermaidChart } from "@/components/assistant-ui/mermaid";
 import {
   CodeBlock,
   CodeBlockActions,
@@ -23,25 +29,47 @@ export function MarkdownText({
   streaming?: boolean;
   className?: string;
 }) {
+  const source = useMemo(() => normalizeMath(text), [text]);
+
   return (
     <div
       data-status={streaming ? "running" : "complete"}
       className={cn("aui-md", className)}
     >
-      <Markdown remarkPlugins={[remarkGfm]} components={components}>
-        {text}
+      <Markdown
+        remarkPlugins={[remarkGfm, remarkMath]}
+        rehypePlugins={[[rehypeKatex, { throwOnError: false }]]}
+        components={components}
+      >
+        {source}
       </Markdown>
     </div>
   );
 }
 
-function Code({
-  className,
-  children,
-  ...props
-}: React.ComponentProps<"code">) {
+function normalizeMath(text: string) {
+  return text
+    .split(/(```[\s\S]*?```|`[^`\n]*`)/g)
+    .map((segment, index) => {
+      if (index % 2 === 1) return segment;
+
+      return segment
+        .replace(
+          /\\\[([\s\S]*?)\\\]/g,
+          (_, body: string) => `\n$$\n${body}\n$$\n`,
+        )
+        .replace(/\\\(([\s\S]*?)\\\)/g, (_, body: string) => `$${body}$`);
+    })
+    .join("");
+}
+
+function Code({ className, children, ...props }: React.ComponentProps<"code">) {
   const language = /language-([\w-]+)/.exec(className ?? "")?.[1];
   const value = String(children ?? "").replace(/\n$/, "");
+
+  if (language === "mermaid") {
+    return <MermaidChart chart={value} />;
+  }
 
   if (!language && !value.includes("\n")) {
     return (
@@ -64,7 +92,7 @@ function CodeFence({ language, value }: { language: string; value: string }) {
   const lines = useHighlightedCode(value, language);
 
   return (
-    <CodeBlock className="my-3">
+    <CodeBlock className="my-3 w-full min-w-0">
       <CodeBlockHeader>
         <CodeBlockTitle>{language}</CodeBlockTitle>
         <CodeBlockActions>
@@ -182,25 +210,31 @@ const components: Components = {
   ),
   hr: ({ className, ...props }) => (
     <hr
-      className={cn("aui-md-hr border-muted-foreground/20 my-3", className)}
+      className={cn("aui-md-hr border-muted-foreground/20 my-4", className)}
       {...props}
     />
   ),
   table: ({ className, ...props }) => (
-    <div className="aui-md-table-wrapper my-3 overflow-x-auto">
+    <div className="aui-md-table-wrapper my-4 w-full overflow-x-auto rounded-lg border">
       <table
-        className={cn(
-          "aui-md-table w-full border-separate border-spacing-0",
-          className,
-        )}
+        className={cn("aui-md-table w-full min-w-full text-sm", className)}
         {...props}
       />
     </div>
   ),
+  thead: ({ className, ...props }) => (
+    <thead className={cn("aui-md-thead bg-muted/50", className)} {...props} />
+  ),
+  tbody: ({ className, ...props }) => (
+    <tbody
+      className={cn("aui-md-tbody [&>tr:last-child>*]:border-b-0", className)}
+      {...props}
+    />
+  ),
   th: ({ className, ...props }) => (
     <th
       className={cn(
-        "aui-md-th bg-muted px-3 py-1.5 text-start font-medium first:rounded-ss-lg last:rounded-se-lg [[align=center]]:text-center [[align=right]]:text-right",
+        "aui-md-th border-b px-3 py-2 text-start align-bottom font-medium whitespace-nowrap [[align=center]]:text-center [[align=right]]:text-right",
         className,
       )}
       {...props}
@@ -209,20 +243,14 @@ const components: Components = {
   td: ({ className, ...props }) => (
     <td
       className={cn(
-        "aui-md-td border-muted-foreground/20 border-s border-b px-3 py-1.5 text-start last:border-e [[align=center]]:text-center [[align=right]]:text-right",
+        "aui-md-td border-b px-3 py-2 text-start align-top [[align=center]]:text-center [[align=right]]:text-right",
         className,
       )}
       {...props}
     />
   ),
   tr: ({ className, ...props }) => (
-    <tr
-      className={cn(
-        "aui-md-tr m-0 border-b p-0 first:border-t [&:last-child>td:first-child]:rounded-es-lg [&:last-child>td:last-child]:rounded-ee-lg",
-        className,
-      )}
-      {...props}
-    />
+    <tr className={cn("aui-md-tr even:bg-muted/30", className)} {...props} />
   ),
   li: ({ className, ...props }) => (
     <li className={cn("aui-md-li leading-relaxed", className)} {...props} />
@@ -233,6 +261,12 @@ const components: Components = {
   sup: ({ className, ...props }) => (
     <sup
       className={cn("aui-md-sup [&>a]:text-xs [&>a]:no-underline", className)}
+      {...props}
+    />
+  ),
+  img: ({ className, ...props }) => (
+    <img
+      className={cn("aui-md-img my-3 max-w-full rounded-md", className)}
       {...props}
     />
   ),
