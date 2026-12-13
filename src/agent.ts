@@ -110,9 +110,12 @@ export async function* streamAgent(
           messages.push(
             new Message({
               role: "tool",
-              content,
-              name: call.name,
+              content: "",
               toolCallId: call.id,
+              toolName: call.name,
+              toolArgs: args,
+              toolResult: content,
+              timestamp: Date.now().toString(),
             }),
           );
           yield {

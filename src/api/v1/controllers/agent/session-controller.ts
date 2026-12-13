@@ -1,9 +1,9 @@
 import type { Context } from "hono";
 import { streamSSE } from "hono/streaming";
 import { randomUUID } from "crypto";
-import { and, desc, eq, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, type SQL } from "drizzle-orm";
 import { streamAgent } from "@/agent";
-import { Message } from "@/chat";
+import { Message, type Role } from "@/chat";
 import db from "@/db";
 import { conversationTable, sessionTable } from "@/db/schema/session";
 import type {
@@ -122,7 +122,28 @@ export async function conversation(c: Context, body: ConversationBodySchema) {
   }
 
   let response = "";
-  const messages = [new Message({ role: "user", content: body.prompt })];
+  const conversation = await db
+    .select()
+    .from(conversationTable)
+    .where(eq(conversationTable.sessionId, body.sessionId))
+    .orderBy(asc(conversationTable.createdAt));
+
+  const messages = conversation
+    .map((message) => {
+      return new Message({
+        role: message.role as Role,
+        content: message.role === "tool" ? "" : JSON.stringify(message.content),
+        toolCallId: message.toolCallId,
+        toolName: message.toolName,
+        toolArgs: message.toolArgs,
+        toolResult:
+          message.role === "tool" ? JSON.stringify(message.content) : null,
+        timestamp: message.createdAt.getTime().toString(),
+      });
+    })
+    .sort((a, b) => {
+      return Number(a.timestamp ?? 0) - Number(b.timestamp ?? 0);
+    });
 
   return streamSSE(c, async (stream) => {
     let tick = Date.now();
@@ -191,9 +212,7 @@ export async function conversation(c: Context, body: ConversationBodySchema) {
                 },
                 updatedAt: nextCreatedAt(),
               })
-              .where(
-                eq(conversationTable.conversationId, row.conversationId),
-              );
+              .where(eq(conversationTable.conversationId, row.conversationId));
           }
         }
 
