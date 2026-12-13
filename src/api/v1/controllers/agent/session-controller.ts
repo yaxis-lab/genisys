@@ -74,6 +74,9 @@ export async function getConversation(
         toolName: row.toolName,
         toolArgs: row.toolArgs,
         toolStatus: row.toolStatus,
+        promptTokens: row.promptTokens,
+        completionTokens: row.completionTokens,
+        totalTokens: row.totalTokens,
         createdAt: row.createdAt.getTime(),
       })),
       error: null,
@@ -126,7 +129,15 @@ export async function conversation(c: Context, body: ConversationBodySchema) {
     const nextCreatedAt = () => new Date(tick++);
     const toolRows = new Map<
       string,
-      { rowId: string; name: string; args: string }
+      { conversationId: string; name: string; args: string }
+    >();
+    const usageByRequest = new Map<
+      string,
+      {
+        promptTokens: number;
+        completionTokens: number;
+        totalTokens: number;
+      }
     >();
 
     try {
@@ -138,17 +149,16 @@ export async function conversation(c: Context, body: ConversationBodySchema) {
         }
 
         if (event.type === "tool_call") {
-          const rowId = randomUUID();
+          const toolConversationId = randomUUID();
           toolRows.set(event.id, {
-            rowId,
+            conversationId: toolConversationId,
             name: event.name,
             args: event.args,
           });
 
           await db.insert(conversationTable).values({
-            id: rowId,
             role: "tool",
-            conversationId: randomUUID(),
+            conversationId: toolConversationId,
             sessionId: body.sessionId,
             toolCallId: event.id,
             toolName: event.name,
@@ -181,8 +191,18 @@ export async function conversation(c: Context, body: ConversationBodySchema) {
                 },
                 updatedAt: nextCreatedAt(),
               })
-              .where(eq(conversationTable.id, row.rowId));
+              .where(
+                eq(conversationTable.conversationId, row.conversationId),
+              );
           }
+        }
+
+        if (event.type === "usage") {
+          usageByRequest.set(event.id, {
+            promptTokens: event.promptTokens,
+            completionTokens: event.completionTokens,
+            totalTokens: event.totalTokens,
+          });
         }
 
         await stream.writeSSE({
@@ -192,6 +212,15 @@ export async function conversation(c: Context, body: ConversationBodySchema) {
       }
 
       if (!stream.aborted) {
+        const usage = [...usageByRequest.values()].reduce(
+          (total, item) => ({
+            promptTokens: total.promptTokens + item.promptTokens,
+            completionTokens: total.completionTokens + item.completionTokens,
+            totalTokens: total.totalTokens + item.totalTokens,
+          }),
+          { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+        );
+
         await db.insert(conversationTable).values({
           role: "assistant",
           conversationId: randomUUID(),
@@ -201,6 +230,10 @@ export async function conversation(c: Context, body: ConversationBodySchema) {
             data: response,
             error: null,
           },
+          promptTokens: usageByRequest.size > 0 ? usage.promptTokens : null,
+          completionTokens:
+            usageByRequest.size > 0 ? usage.completionTokens : null,
+          totalTokens: usageByRequest.size > 0 ? usage.totalTokens : null,
           createdAt: nextCreatedAt(),
         });
 

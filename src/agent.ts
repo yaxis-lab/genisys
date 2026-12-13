@@ -14,7 +14,14 @@ const handlers: Record<string, (args: any) => Promise<ToolResult>> = {
 export type AgentEvent =
   | { type: "text"; text: string }
   | { type: "tool_call"; id: string; name: string; args: string }
-  | { type: "tool_result"; id: string; name: string; content?: ToolResult };
+  | { type: "tool_result"; id: string; name: string; content?: ToolResult }
+  | {
+      type: "usage";
+      id: string;
+      promptTokens: number;
+      completionTokens: number;
+      totalTokens: number;
+    };
 
 export async function* streamAgent(
   messages: Message[],
@@ -64,6 +71,16 @@ export async function* streamAgent(
             toolCalls[index].arguments = call.function.arguments;
           }
         }
+      }
+
+      if (chunk.usage) {
+        yield {
+          type: "usage",
+          id: chunk.id,
+          promptTokens: chunk.usage.promptTokens,
+          completionTokens: chunk.usage.completionTokens,
+          totalTokens: chunk.usage.totalTokens,
+        };
       }
     }
 

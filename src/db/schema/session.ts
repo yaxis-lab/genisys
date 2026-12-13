@@ -51,6 +51,11 @@ export const conversationTable = t.sqliteTable(
     toolArgs: t.text("tool_args"),
     toolStatus: t.text("tool_status"),
 
+    // usage
+    promptTokens: t.integer("prompt_tokens", { mode: "number" }),
+    completionTokens: t.integer("completion_tokens", { mode: "number" }),
+    totalTokens: t.integer("total_tokens", { mode: "number" }),
+
     createdAt: t
       .integer("created_at", { mode: "timestamp_ms" })
       .notNull()
