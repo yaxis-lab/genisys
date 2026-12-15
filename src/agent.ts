@@ -2,6 +2,7 @@ import { streamChatCompletion, parseTools } from "@/providers/openrouter";
 import { Message } from "@/chat";
 import { scrape } from "@/tools/web";
 import { terminal } from "@/tools/terminal";
+import { patchFile, readFile, searchFiles, writeFile } from "@/tools/file-system";
 import { tools } from "@/tools";
 import { env } from "@/env";
 import type { ToolResult } from "@/types";
@@ -9,6 +10,10 @@ import type { ToolResult } from "@/types";
 const handlers: Record<string, (args: any) => Promise<ToolResult>> = {
   scrape,
   terminal,
+  read_file: readFile,
+  write_file: writeFile,
+  patch_file: patchFile,
+  search_files: searchFiles,
 };
 
 export type AgentEvent =
@@ -38,6 +43,7 @@ export async function* streamAgent(
       tools: parseTools(tools),
     });
 
+    let text = "";
     let toolCalls: Record<
       number,
       { id: string; name: string; arguments: string }
@@ -47,6 +53,7 @@ export async function* streamAgent(
       const delta = chunk.choices[0]?.delta;
 
       if (delta?.content) {
+        text += delta.content;
         yield { type: "text", text: delta.content };
       }
 
@@ -89,10 +96,20 @@ export async function* streamAgent(
 
     totalToolCalls = totalToolCalls + requestedTools.length;
 
-    for (const call of requestedTools) {
-      const tool = tools.find((tool) => tool.name === call.name);
-      if (!tool) continue;
+    messages.push(
+      new Message({
+        role: "assistant",
+        content: text,
+        toolCalls: requestedTools.map((call) => ({
+          id: call.id,
+          type: "function" as const,
+          function: { name: call.name, arguments: call.arguments },
+        })),
+        timestamp: Date.now().toString(),
+      }),
+    );
 
+    for (const call of requestedTools) {
       yield {
         type: "tool_call",
         id: call.id,
@@ -100,33 +117,58 @@ export async function* streamAgent(
         args: call.arguments,
       };
 
-      try {
-        const args = JSON.parse(call.arguments);
-        const handler = handlers[call.name];
+      const result = await invoke(call.name, call.arguments);
+      const content = JSON.stringify(result);
 
-        if (handler) {
-          const result = await handler(args);
-          const content = JSON.stringify(result);
-          messages.push(
-            new Message({
-              role: "tool",
-              content: "",
-              toolCallId: call.id,
-              toolName: call.name,
-              toolArgs: args,
-              toolResult: content,
-              timestamp: Date.now().toString(),
-            }),
-          );
-          yield {
-            type: "tool_result",
-            id: call.id,
-            name: call.name,
-            content: result,
-          };
-        }
-      } catch (error) {}
+      messages.push(
+        new Message({
+          role: "tool",
+          content,
+          toolCallId: call.id,
+          toolName: call.name,
+          toolArgs: call.arguments,
+          toolResult: content,
+          timestamp: Date.now().toString(),
+        }),
+      );
+
+      yield {
+        type: "tool_result",
+        id: call.id,
+        name: call.name,
+        content: result,
+      };
     }
+  }
+}
+
+async function invoke(name: string, rawArguments: string): Promise<ToolResult> {
+  const handler = handlers[name];
+
+  if (!handler) {
+    return { success: false, data: null, error: `Unknown tool: ${name}.` };
+  }
+
+  let args: unknown;
+
+  try {
+    args = JSON.parse(rawArguments === "" ? "{}" : rawArguments);
+  } catch {
+    return {
+      success: false,
+      data: null,
+      error: "The tool arguments were not valid JSON.",
+    };
+  }
+
+  try {
+    return await handler(args);
+  } catch (error) {
+    return {
+      success: false,
+      data: null,
+      error: error instanceof Error ? error.message : "The tool call failed.",
+    };
   }
 }
 

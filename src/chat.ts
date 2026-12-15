@@ -1,6 +1,12 @@
 export type Role = "user" | "assistant" | "system" | "tool";
 export type Content = string;
 
+export interface ChatToolCall {
+  id: string;
+  type: "function";
+  function: { name: string; arguments: string };
+}
+
 export interface ChatMessage {
   role: Role;
   content: Content;
@@ -9,6 +15,7 @@ export interface ChatMessage {
   toolName?: string | null;
   toolArgs?: string | null;
   toolResult?: string | null;
+  toolCalls?: ChatToolCall[] | null;
   timestamp?: string | null;
 }
 
@@ -20,6 +27,7 @@ export class Message {
   public readonly toolName?: string | null;
   public readonly toolArgs?: string | null;
   public readonly toolResult?: string | null;
+  public readonly toolCalls?: ChatToolCall[] | null;
   public readonly timestamp?: string | null;
 
   constructor(chat: ChatMessage) {
@@ -30,6 +38,7 @@ export class Message {
     this.toolName = chat.toolName;
     this.toolArgs = chat.toolArgs;
     this.toolResult = chat.toolResult;
+    this.toolCalls = chat.toolCalls;
     this.timestamp = chat.timestamp;
   }
 }

@@ -1,17 +1,22 @@
 /**
  * Tool
  */
+export interface ToolProperty {
+  type: "string" | "number" | "integer" | "boolean" | "array" | "object";
+  description: string;
+  format?: string;
+  enum?: string[];
+  default?: string | number | boolean;
+  minimum?: number;
+  maximum?: number;
+  items?: { type: string };
+}
+
 export interface ToolParameters {
   type: "object";
-  properties: Record<
-    string,
-    {
-      type: string;
-      format?: string;
-      description: string;
-    }
-  >;
+  properties: Record<string, ToolProperty>;
   required: string[];
+  additionalProperties?: boolean;
 }
 
 export interface ToolSchema {
