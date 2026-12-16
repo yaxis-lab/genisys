@@ -3,6 +3,7 @@ import { streamSSE } from "hono/streaming";
 import { randomUUID } from "crypto";
 import { and, asc, desc, eq, type SQL } from "drizzle-orm";
 import { streamAgent } from "@/agent";
+import { generateTitle, initialName } from "@/utils/session";
 import { Message, type Role } from "@/chat";
 import db from "@/db";
 import { conversationTable, sessionTable } from "@/db/schema/session";
@@ -97,10 +98,22 @@ export async function getConversation(
 }
 
 export async function conversation(c: Context, body: ConversationBodySchema) {
+  let session: { id: string; name: string } | null = null;
+
   try {
+    const sessions = await db
+      .select({
+        id: sessionTable.id,
+        name: sessionTable.name,
+      })
+      .from(sessionTable)
+      .where(eq(sessionTable.id, body.sessionId))
+      .limit(1);
+    session = sessions[0] ?? null;
+
     await db
       .insert(sessionTable)
-      .values({ id: body.sessionId, name: body.prompt.slice(0, 60) })
+      .values({ id: body.sessionId, name: initialName(body.prompt) })
       .onConflictDoNothing({ target: sessionTable.id });
 
     await db.insert(conversationTable).values({
@@ -257,6 +270,22 @@ export async function conversation(c: Context, body: ConversationBodySchema) {
           totalTokens: usageByRequest.size > 0 ? usage.totalTokens : null,
           createdAt: nextCreatedAt(),
         });
+
+        if (!session) {
+          const title = await generateTitle(body.prompt, response);
+
+          if (title) {
+            await db
+              .update(sessionTable)
+              .set({ name: title })
+              .where(eq(sessionTable.id, body.sessionId));
+
+            await stream.writeSSE({
+              event: "title",
+              data: JSON.stringify({ sessionId: body.sessionId, title }),
+            });
+          }
+        }
 
         await stream.writeSSE({ event: "done", data: "{}" });
       }

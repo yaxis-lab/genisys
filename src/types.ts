@@ -9,6 +9,8 @@ export interface ToolProperty {
   default?: string | number | boolean;
   minimum?: number;
   maximum?: number;
+  minLength?: number;
+  maxLength?: number;
   items?: { type: string };
 }
 
