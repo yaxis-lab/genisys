@@ -162,7 +162,9 @@ export async function conversation(c: Context, body: ConversationBodySchema) {
     >();
 
     try {
-      for await (const event of streamAgent(messages)) {
+      for await (const event of streamAgent(messages, {
+        sessionId: body.sessionId,
+      })) {
         if (stream.aborted) break;
 
         if (event.type === "text") {

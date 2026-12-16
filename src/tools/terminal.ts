@@ -1,48 +1,52 @@
-import { spawn } from "child_process";
-import { basename, resolve, sep } from "path";
+import { spawn } from "node:child_process";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { homedir, tmpdir } from "node:os";
+import { basename, join, resolve, sep } from "node:path";
 import type { ToolResult, ToolSchema } from "@/types";
+import { sessionState, type ToolContext } from "./session";
 
-const ROOT = resolve(process.cwd());
 const TIMEOUT_MS = 60_000;
 const MAX_LINES = 2000;
 const MAX_BYTES = 50 * 1024;
 
-const READ_ONLY_GIT = new Set([
-  "status",
-  "diff",
-  "log",
-  "show",
-  "branch",
-  "rev-parse",
-  "ls-files",
-  "blame",
-  "describe",
-  "remote",
-  "config",
-  "shortlog",
-  "tag",
-  "reflog",
-  "grep",
-  "show-ref",
-  "for-each-ref",
-  "cat-file",
-  "merge-base",
-  "diff-tree",
-  "diff-files",
-  "whatchanged",
+const DENY_ROOTS = [
+  "/etc",
+  "/usr",
+  "/bin",
+  "/sbin",
+  "/System",
+  "/Library",
+  "/private",
+  "/var",
+  "/dev",
+  "/proc",
+  "/boot",
+  "/Applications",
+  "/Volumes",
+  "/cores",
+  "/opt/homebrew",
+];
+
+const PROTECTED_SEGMENTS = new Set([
+  ".git",
+  ".ssh",
+  ".aws",
+  ".gnupg",
+  ".kube",
+  ".runtime",
+  "Keychains",
 ]);
 
-const BUNX_BINARIES = new Set([
-  "tsc",
-  "vite",
-  "eslint",
-  "prettier",
-  "drizzle-kit",
-  "shadcn",
-  "tailwindcss",
-  "vitest",
-  "jest",
-]);
+const PROTECTED_FILES = [
+  /^\.env(\..*)?$/i,
+  /^\.npmrc$/i,
+  /^\.netrc$/i,
+  /^\.git-credentials$/i,
+  /^\.pgpass$/i,
+  /^id_(rsa|dsa|ecdsa|ed25519)(\.pub)?$/i,
+  /\.(pem|key|p12|pfx|jks|keystore)$/i,
+  /^credentials(\.json)?$/i,
+];
 
 const BLOCKED: { pattern: RegExp; reason: string }[] = [
   {
@@ -58,16 +62,8 @@ const BLOCKED: { pattern: RegExp; reason: string }[] = [
     reason: "Deleting files (unlink) is blocked.",
   },
   {
-    pattern: /\bshred\b/,
-    reason: "Destroying files (shred) is blocked.",
-  },
-  {
-    pattern: /\btruncate\b/,
-    reason: "Truncating files is blocked.",
-  },
-  {
-    pattern: /\bmkfs(\.|\s|$)/,
-    reason: "Formatting a filesystem is blocked.",
+    pattern: /\bshred\b|\btruncate\b|\bmkfs(\.|\s|$)/,
+    reason: "Destroying files or filesystems is blocked.",
   },
   {
     pattern: /(^|[\s;&|()])dd(\s|$)/,
@@ -82,32 +78,36 @@ const BLOCKED: { pattern: RegExp; reason: string }[] = [
     reason: "Switching users is blocked.",
   },
   {
-    pattern: /\bchmod\b|\bchown\b|\bchgrp\b/,
-    reason: "Changing permissions or ownership is blocked.",
+    pattern: /\bchown\b|\bchgrp\b/,
+    reason: "Changing ownership is blocked.",
   },
   {
     pattern: /\b(kill|pkill|killall)\b/,
     reason: "Signalling other processes is blocked.",
   },
   {
-    pattern: /\b(reboot|shutdown|halt)\b/,
-    reason: "Controlling the machine state is blocked.",
+    pattern: /\b(reboot|shutdown|halt|diskutil|fdisk|mount|umount)\b/,
+    reason: "Controlling the machine or its disks is blocked.",
   },
   {
-    pattern: /\bgit\s+(rm|clean|reset|checkout|restore|switch|stash|rebase|merge|push|pull)\b/,
+    pattern: /\b(osascript|defaults|launchctl|crontab|nvram|spctl)\b/,
+    reason: "Touching system configuration is blocked.",
+  },
+  {
+    pattern: /\bgit\s+(rm|clean)\b|\bgit\s+reset\s+--hard\b|\bgit\s+push\s+(--force|-f)\b/,
     reason: "Destructive git commands are blocked.",
   },
   {
-    pattern: /\b(npm|pnpm|yarn)\s+(publish|unpublish|login)\b/,
-    reason: "Publishing packages is blocked.",
+    pattern: /\b(npm|pnpm|yarn|bun)\s+(add|install|i)\s+[^;&|]*(-g|--global)\b/,
+    reason: "Installing packages globally is blocked; install inside a project.",
+  },
+  {
+    pattern: /\bpip3?\s+install\b[^;&|]*(--user|--break-system-packages)\b/,
+    reason: "Installing Python packages outside a virtualenv is blocked.",
   },
   {
     pattern: /\b(curl|wget)\b[^;&|]*\|\s*(ba|z|k|da)?sh\b/,
     reason: "Piping a download into a shell is blocked.",
-  },
-  {
-    pattern: /\b(osascript|defaults|launchctl|crontab|diskutil|fdisk|mount|umount)\b/,
-    reason: "Touching system configuration is blocked.",
   },
   {
     pattern: /:\s*\(\s*\)\s*\{/,
@@ -119,75 +119,10 @@ const BLOCKED: { pattern: RegExp; reason: string }[] = [
   },
 ];
 
-const ALLOWED = new Set([
-  "ls",
-  "pwd",
-  "cat",
-  "head",
-  "tail",
-  "wc",
-  "file",
-  "stat",
-  "du",
-  "df",
-  "tree",
-  "find",
-  "grep",
-  "egrep",
-  "fgrep",
-  "rg",
-  "sed",
-  "awk",
-  "jq",
-  "sort",
-  "uniq",
-  "cut",
-  "tr",
-  "nl",
-  "column",
-  "diff",
-  "cmp",
-  "basename",
-  "dirname",
-  "realpath",
-  "echo",
-  "printf",
-  "date",
-  "uname",
-  "whoami",
-  "which",
-  "type",
-  "sleep",
-  "true",
-  "false",
-  "test",
-  "git",
-  "bun",
-  "bunx",
-  "npx",
-  "tsc",
-  "node",
-  "python3",
-]);
-
-type Validator = (args: string[]) => string | null;
-
-const VALIDATORS: Record<string, Validator> = {
-  git: validateGit,
-  bun: validateBun,
-  bunx: validateBunx,
-  npx: validateBunx,
-  find: validateFind,
-  sed: validateSed,
-  awk: validateAwk,
-  node: validateVersionOnly,
-  python3: validateVersionOnly,
-};
-
 export const schema: ToolSchema = {
   name: "terminal",
   description:
-    "Run one shell command inside the project directory. Only read-only inspection commands, read-only git commands and project scripts (bun run, bun test, tsc) are allowed. Deleting, moving or formatting anything is refused.",
+    "Run a shell command on this machine. Every call starts a fresh shell process, and the working directory plus exported variables carry over between calls in the same conversation. Any command is allowed, including creating, editing and moving files, running project toolchains and scripts. Refused: deleting files, privilege escalation, system directories such as /etc, /usr, /System and /Library, protected paths such as .env, .git, .ssh, .aws and credentials, and global package installs. Long output is truncated; run one command per call and read the exit code.",
   parameters: {
     type: "object",
     properties: {
@@ -198,10 +133,11 @@ export const schema: ToolSchema = {
       workdir: {
         type: "string",
         description:
-          "Directory to run the command in, relative to the project root.",
+          "Directory for this command. Defaults to the session working directory.",
       },
     },
     required: ["command"],
+    additionalProperties: false,
   },
 };
 
@@ -210,153 +146,185 @@ export interface TerminalOptions {
   workdir?: string | null;
 }
 
-export async function terminal(options: TerminalOptions): Promise<ToolResult> {
-  const command = (options.command ?? "").trim();
+interface RunResult {
+  output: string;
+  exitCode: number;
+  timedOut: boolean;
+  cwd: string | null;
+  env: Record<string, string> | null;
+}
 
-  const blocked = checkCommand(command);
+function inside(base: string, target: string) {
+  return target === base || target.startsWith(base + sep);
+}
+
+function denyRoot(abs: string) {
+  return DENY_ROOTS.find((root) => inside(root, abs)) ?? null;
+}
+
+function protectedPath(abs: string) {
+  const parts = abs.split(sep).filter(Boolean);
+  const segment = parts.find((part) => PROTECTED_SEGMENTS.has(part));
+
+  if (segment) {
+    return `Access to ${segment} is blocked.`;
+  }
+
+  if (PROTECTED_FILES.some((pattern) => pattern.test(basename(abs)))) {
+    return "Access to secrets and environment files is blocked.";
+  }
+
+  return null;
+}
+
+export function inspectPath(raw: string, cwd: string) {
+  const token = raw.trim().replace(/^["']|["']$/g, "");
+
+  if (token === "" || token === "-" || token.startsWith("-")) {
+    return null;
+  }
+
+  const assigned = token.includes("=") ? token.slice(token.indexOf("=") + 1) : token;
+
+  const looksLikePath =
+    assigned.includes("/") || assigned === ".." || assigned.startsWith("~");
+  const protectedName = PROTECTED_FILES.some((pattern) =>
+    pattern.test(basename(assigned)),
+  );
+  const protectedSegment = assigned
+    .split("/")
+    .some((part) => PROTECTED_SEGMENTS.has(part));
+
+  if (!looksLikePath && !protectedName && !protectedSegment) {
+    return null;
+  }
+
+  const expanded = assigned.startsWith("~")
+    ? join(homedir(), assigned.slice(1))
+    : assigned;
+
+  const absolute = resolve(cwd, expanded);
+
+  if (absolute === "/") {
+    return "The filesystem root is off limits.";
+  }
+
+  const root = denyRoot(absolute);
+
+  if (root) {
+    return `System directories (${root}) are off limits.`;
+  }
+
+  return protectedPath(absolute);
+}
+
+export async function terminal(
+  options: TerminalOptions,
+  context?: ToolContext | null,
+): Promise<ToolResult> {
+  const command = (options.command ?? "").trim();
+  const state = context ? sessionState(context.sessionId) : null;
+  const cwd = options.workdir
+    ? resolve(state?.cwd ?? process.cwd(), options.workdir)
+    : (state?.cwd ?? process.cwd());
+
+  const blocked = checkCommand(command, cwd);
+
   if (blocked) {
     return { success: false, data: null, error: blocked };
   }
 
-  const cwd = resolveWorkdir(options.workdir);
-  if (cwd === null) {
-    return {
-      success: false,
-      data: null,
-      error: "The working directory must stay inside the project.",
-    };
+  const env = { ...process.env, ...(state?.env ?? {}) };
+  const result = await run(command, cwd, env);
+
+  if (state) {
+    if (result.cwd && !denyRoot(result.cwd) && !protectedPath(result.cwd)) {
+      state.cwd = result.cwd;
+    }
+
+    if (result.env) {
+      const next = { ...state.env };
+
+      for (const [key, value] of Object.entries(result.env)) {
+        if (process.env[key] === value) {
+          delete next[key];
+        } else {
+          next[key] = value;
+        }
+      }
+
+      state.env = next;
+    }
   }
 
-  const { output, exitCode, timedOut } = await run(command, cwd);
-  const { content, truncated, totalLines } = truncate(output);
-  const keptLines = content.length === 0 ? 0 : content.split("\n").length;
+  const { content, truncated, totalLines } = truncate(result.output);
+  const keptLines = content === "" ? 0 : content.split("\n").length;
   const footer = truncated
     ? `[output truncated: kept ${keptLines} of ${totalLines} lines]`
     : null;
+  const moved = state && state.cwd !== cwd ? `[cwd: ${state.cwd}]` : null;
 
-  const data = [`$ ${command}`, content, footer, `exit code ${exitCode}`]
+  const data = [`$ ${command}`, content, footer, moved, `exit code ${result.exitCode}`]
     .filter((part): part is string => Boolean(part) && part !== "")
     .join("\n");
 
   return {
-    success: exitCode === 0 && !timedOut,
+    success: result.exitCode === 0 && !result.timedOut,
     data,
-    error: timedOut
+    error: result.timedOut
       ? `The command timed out after ${TIMEOUT_MS / 1000} seconds.`
-      : exitCode === 0
+      : result.exitCode === 0
         ? null
-        : `The command exited with code ${exitCode}.`,
+        : `The command exited with code ${result.exitCode}.`,
   };
 }
 
-export function checkCommand(command: string): string | null {
-  if (command.length === 0) return "The command is empty.";
-  if (command.includes("$(") || command.includes("`")) {
-    return "Command substitution is not allowed.";
+export function checkCommand(command: string, cwd = process.cwd()) {
+  if (command.length === 0) {
+    return "The command is empty.";
   }
-  if (command.includes("<<")) return "Heredocs are not allowed.";
-
-  const redirect = checkRedirects(command);
-  if (redirect) return redirect;
 
   for (const rule of BLOCKED) {
-    if (rule.pattern.test(command)) return rule.reason;
-  }
-
-  const segments = splitSegments(command);
-  if (segments.length === 0) return "The command is empty.";
-
-  for (const segment of segments) {
-    const tokens = tokenize(segment);
-    if (tokens.length === 0) continue;
-
-    const head = basename(tokens[0]!);
-
-    if (!ALLOWED.has(head)) {
-      return `The command "${head}" is not allowed.`;
+    if (rule.pattern.test(command)) {
+      return rule.reason;
     }
-
-    const problem = VALIDATORS[head]?.(tokens.slice(1));
-    if (problem) return problem;
   }
 
-  return null;
-}
+  for (const match of command.matchAll(/(?:>>?|&>|<)\s*([^\s;&|)]+)/g)) {
+    const problem = inspectPath(match[1] ?? "", cwd);
 
-function checkRedirects(command: string): string | null {
-  for (const match of command.matchAll(/(?:\d?>>?|&>)\s*([^\s;&|]+)/g)) {
-    const target = match[1]!;
-    if (target.startsWith("&") || target === "/dev/null") continue;
+    if (problem) {
+      return problem;
+    }
+  }
 
-    const absolute = resolve(ROOT, target);
-    if (absolute !== ROOT && !absolute.startsWith(ROOT + sep)) {
-      return "Redirecting output outside the project is not allowed.";
+  for (const token of tokenize(command)) {
+    const problem = inspectPath(token, cwd);
+
+    if (problem) {
+      return problem;
     }
   }
 
   return null;
 }
 
-function splitSegments(command: string) {
-  const segments: string[] = [];
-  let current = "";
-  let quote: string | null = null;
-
-  for (let index = 0; index < command.length; index += 1) {
-    const character = command[index]!;
-
-    if (quote) {
-      current += character;
-      if (character === quote) quote = null;
-      continue;
-    }
-
-    if (character === '"' || character === "'") {
-      quote = character;
-      current += character;
-      continue;
-    }
-
-    if (character === ";" || character === "\n") {
-      segments.push(current);
-      current = "";
-      continue;
-    }
-
-    if (
-      (character === "&" || character === "|") &&
-      command[index + 1] === character
-    ) {
-      segments.push(current);
-      current = "";
-      index += 1;
-      continue;
-    }
-
-    if (character === "|") {
-      segments.push(current);
-      current = "";
-      continue;
-    }
-
-    current += character;
-  }
-
-  segments.push(current);
-
-  return segments.map((segment) => segment.trim()).filter(Boolean);
-}
-
-function tokenize(segment: string) {
+function tokenize(command: string) {
   const tokens: string[] = [];
   let current = "";
   let quote: string | null = null;
   let quoted = false;
 
-  for (const character of segment) {
+  for (const character of command) {
     if (quote) {
-      if (character === quote) quote = null;
-      else current += character;
+      if (character === quote) {
+        quote = null;
+      } else if (character === " " || character === "\t") {
+        current += character;
+      } else {
+        current += character;
+      }
+
       continue;
     }
 
@@ -366,150 +334,110 @@ function tokenize(segment: string) {
       continue;
     }
 
-    if (character === " " || character === "\t") {
+    if (character === " " || character === "\t" || character === "\n") {
       if (quoted || current.length > 0) {
         tokens.push(current);
         current = "";
         quoted = false;
       }
+
+      continue;
+    }
+
+    if (character === ";" || character === "|" || character === "&" || character === "(" || character === ")") {
+      if (current.length > 0) {
+        tokens.push(current);
+        current = "";
+      }
+
       continue;
     }
 
     current += character;
   }
 
-  if (quoted || current.length > 0) tokens.push(current);
+  if (quoted || current.length > 0) {
+    tokens.push(current);
+  }
 
   return tokens;
 }
 
-function validateGit(args: string[]): string | null {
-  const subcommand = args[0];
-
-  if (!subcommand || subcommand === "--version") return null;
-
-  if (!READ_ONLY_GIT.has(subcommand)) {
-    return `git ${subcommand} is not allowed; only read-only git commands run.`;
-  }
-
-  if (
-    subcommand === "branch" &&
-    args.some((arg) => /^(-[dDmMcC]|--delete|--move|--set-upstream)/.test(arg))
-  ) {
-    return "Changing branches is not allowed.";
-  }
-
-  if (
-    subcommand === "config" &&
-    !args
-      .slice(1)
-      .some((arg) => /^(--get|--get-all|--list|--get-regexp|-l)$/.test(arg))
-  ) {
-    return "git config is read-only here; pass --get or --list.";
-  }
-
-  if (subcommand === "remote" && args.length > 1 && !args.includes("-v")) {
-    return "git remote is read-only here; use git remote -v.";
-  }
-
-  if (subcommand === "tag" && args.length > 1 && !args.includes("-l")) {
-    return "Changing tags is not allowed.";
-  }
-
-  return null;
+function shellQuote(value: string) {
+  return `'${value.replace(/'/g, `'\\''`)}'`;
 }
 
-function validateBun(args: string[]): string | null {
-  const subcommand = args[0];
+async function run(
+  command: string,
+  cwd: string,
+  env: NodeJS.ProcessEnv,
+): Promise<RunResult> {
+  const stateDir = await mkdtemp(join(tmpdir(), "yaxis-shell-"));
+  const pwdFile = join(stateDir, "cwd");
+  const envFile = join(stateDir, "env");
 
-  if (!subcommand || subcommand === "--version" || subcommand === "-v") {
-    return null;
-  }
+  const script = [
+    `cd ${shellQuote(cwd)} || exit 97`,
+    command,
+    "__status=$?",
+    `pwd > ${shellQuote(pwdFile)} 2>/dev/null`,
+    `env -0 > ${shellQuote(envFile)} 2>/dev/null`,
+    "exit $__status",
+  ].join("\n");
 
-  if (!["run", "test", "build"].includes(subcommand)) {
-    return `bun ${subcommand} is not allowed.`;
-  }
+  const result = await spawnShell(script, cwd, env);
 
-  if (args[1] === "dev" || args[1] === "start") {
-    return "Long running dev servers are not allowed.";
-  }
+  let nextCwd: string | null = null;
+  let nextEnv: Record<string, string> | null = null;
 
-  return null;
+  try {
+    const value = (await readFile(pwdFile, "utf8")).trim();
+
+    if (value !== "") {
+      nextCwd = value;
+    }
+  } catch {}
+
+  try {
+    const raw = await readFile(envFile, "utf8");
+    const parsed: Record<string, string> = {};
+
+    for (const entry of raw.split("\0")) {
+      const index = entry.indexOf("=");
+
+      if (index > 0) {
+        parsed[entry.slice(0, index)] = entry.slice(index + 1);
+      }
+    }
+
+    nextEnv = parsed;
+  } catch {}
+
+  await rm(stateDir, { recursive: true, force: true });
+
+  return { ...result, cwd: nextCwd, env: nextEnv };
 }
 
-function validateBunx(args: string[]): string | null {
-  const binary = args[0];
-
-  if (!binary || binary === "--version") return null;
-
-  if (!BUNX_BINARIES.has(binary)) {
-    return `Running ${binary} is not allowed.`;
-  }
-
-  return null;
-}
-
-function validateFind(args: string[]): string | null {
-  const writes = args.some((arg) =>
-    /^(-delete|-exec|-execdir|-ok|-okdir|-fprint|-fprintf|-fls)$/.test(arg),
-  );
-
-  return writes
-    ? "find is read-only here; -delete and -exec are blocked."
-    : null;
-}
-
-function validateSed(args: string[]): string | null {
-  const inPlace = args.some((arg) => /^(-i|--in-place)/.test(arg));
-
-  return inPlace ? "sed -i is blocked; editing files is not allowed." : null;
-}
-
-function validateAwk(args: string[]): string | null {
-  const code = args.join(" ");
-
-  if (
-    code.includes("system(") ||
-    code.includes("| getline") ||
-    code.includes("print >")
-  ) {
-    return "awk cannot run commands or write files here.";
-  }
-
-  return null;
-}
-
-function validateVersionOnly(args: string[]): string | null {
-  const version = args.some((arg) => arg === "--version" || arg === "-v");
-
-  return version ? null : "Only --version is allowed for this command.";
-}
-
-function resolveWorkdir(workdir?: string | null) {
-  const target = resolve(ROOT, workdir ?? ".");
-  if (target !== ROOT && !target.startsWith(ROOT + sep)) return null;
-
-  return target;
-}
-
-function run(command: string, cwd: string) {
-  return new Promise<{
-    output: string;
-    exitCode: number;
-    timedOut: boolean;
-  }>((done) => {
-    const child = spawn("/bin/bash", ["-lc", command], {
+function spawnShell(
+  script: string,
+  cwd: string,
+  env: NodeJS.ProcessEnv,
+) {
+  return new Promise<Omit<RunResult, "cwd" | "env">>((done) => {
+    const child = spawn("/bin/bash", ["-c", script], {
       cwd,
       detached: true,
       stdio: ["ignore", "pipe", "pipe"],
-      env: process.env,
+      env,
     });
 
     let output = "";
     let timedOut = false;
 
     const collect = (chunk: Buffer) => {
-      if (output.length < MAX_BYTES * 2) output += chunk.toString();
+      if (output.length < MAX_BYTES * 2) {
+        output += chunk.toString();
+      }
     };
 
     child.stdout.on("data", collect);
@@ -537,7 +465,9 @@ function run(command: string, cwd: string) {
 }
 
 function killTree(pid?: number) {
-  if (!pid) return;
+  if (!pid) {
+    return;
+  }
 
   try {
     process.kill(-pid, "SIGKILL");

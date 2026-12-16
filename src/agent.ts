@@ -6,8 +6,12 @@ import { patchFile, readFile, searchFiles, writeFile } from "@/tools/file-system
 import { tools } from "@/tools";
 import { env } from "@/env";
 import type { ToolResult } from "@/types";
+import type { ToolContext } from "@/tools/session";
 
-const handlers: Record<string, (args: any) => Promise<ToolResult>> = {
+const handlers: Record<
+  string,
+  (args: any, context: ToolContext) => Promise<ToolResult>
+> = {
   scrape,
   terminal,
   read_file: readFile,
@@ -30,6 +34,7 @@ export type AgentEvent =
 
 export async function* streamAgent(
   messages: Message[],
+  context: ToolContext,
 ): AsyncGenerator<AgentEvent> {
   let totalToolCalls = 0;
   const maxToolCalls = env.MAX_TOOL_CALLS;
@@ -117,7 +122,7 @@ export async function* streamAgent(
         args: call.arguments,
       };
 
-      const result = await invoke(call.name, call.arguments);
+      const result = await invoke(call.name, call.arguments, context);
       const content = JSON.stringify(result);
 
       messages.push(
@@ -142,7 +147,11 @@ export async function* streamAgent(
   }
 }
 
-async function invoke(name: string, rawArguments: string): Promise<ToolResult> {
+async function invoke(
+  name: string,
+  rawArguments: string,
+  context: ToolContext,
+): Promise<ToolResult> {
   const handler = handlers[name];
 
   if (!handler) {
@@ -162,7 +171,7 @@ async function invoke(name: string, rawArguments: string): Promise<ToolResult> {
   }
 
   try {
-    return await handler(args);
+    return await handler(args, context);
   } catch (error) {
     return {
       success: false,
@@ -173,7 +182,7 @@ async function invoke(name: string, rawArguments: string): Promise<ToolResult> {
 }
 
 export async function run(messages: Message[]) {
-  for await (const event of streamAgent(messages)) {
+  for await (const event of streamAgent(messages, { sessionId: "local" })) {
     if (event.type === "text") {
       process.stdout.write(event.text);
     }

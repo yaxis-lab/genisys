@@ -9,13 +9,21 @@ import {
   stat,
   writeFile as write,
 } from "node:fs/promises";
-import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
+import {
+  basename,
+  dirname,
+  extname,
+  join,
+  relative,
+  resolve,
+  sep,
+} from "node:path";
 import { createInterface } from "node:readline";
 import type { ToolResult, ToolSchema } from "@/types";
 import { clamp } from "@/utils/extras";
 import { isOfficeExtension, officeText } from "./office";
+import { sessionCwd, type ToolContext } from "./session";
 
-const ROOT = resolve(process.cwd());
 const DEFAULT_BYTES = 16 * 1024;
 const MIN_BYTES = 256;
 const MAX_BYTES = 256 * 1024;
@@ -206,15 +214,15 @@ function pathSegments(abs: string) {
   return abs.split(sep).filter(Boolean);
 }
 
-function display(abs: string) {
-  return inside(ROOT, abs) ? relative(ROOT, abs) || "." : abs;
+function display(abs: string, base: string) {
+  return inside(base, abs) ? relative(base, abs) || "." : abs;
 }
 
 function denyRoot(abs: string) {
   return SYSTEM_ROOTS.find((root) => inside(root, abs)) ?? null;
 }
 
-function resolvePath(input: unknown) {
+function resolvePath(input: unknown, base: string) {
   if (typeof input !== "string" || input.trim() === "") {
     throw new ToolError("A path is required.");
   }
@@ -223,7 +231,7 @@ function resolvePath(input: unknown) {
     throw new ToolError("The path contains a null byte.");
   }
 
-  const absolute = resolve(ROOT, input.trim());
+  const absolute = resolve(base, input.trim());
   const denied = denyRoot(absolute);
 
   if (denied) {
@@ -358,17 +366,19 @@ function failure(error: unknown): ToolResult {
   };
 }
 
+/**
+ * Make it that it can read multiple files using this tool at once with a batch limit of reading 5 files at a time.
+ */
 export const readFileSchema: ToolSchema = {
   name: "read_file",
   description:
-    "Read a text file from any directory on the machine. Reads whole lines starting at offset (1-based) and stops at limit lines or max_bytes, whichever comes first, so a large file never floods the context. The returned has_more and next_offset fields tell you how to page; clipped_line is true when a single line was longer than max_bytes. Word, PowerPoint, Excel and OpenDocument files are converted to plain text before paging, so their paragraphs, slides and cells come back readable. Other binary formats (images, video, audio, archives, executables, databases and fonts) are refused before any read, as are environment files, credential files and system directories. Paths anywhere on the machine are allowed except those system directories.",
+    "Read a file from any directory on the machine. Reads whole lines starting at offset (1-based) and stops at limit lines or max_bytes, whichever comes first. The returned has_more and next_offset fields tell you how to page; clipped_line is true when a single line was longer than max_bytes. Word, PowerPoint, Excel and OpenDocument files are converted to plain text before paging, so their paragraphs, slides and cells come back readable. Other binary formats (images, video, audio, archives, executables, databases and fonts) are refused before any read, as are environment files, credential files and system directories. Paths anywhere on the machine are allowed except those system directories.",
   parameters: {
     type: "object",
     properties: {
       path: {
         type: "string",
-        description:
-          "File path, absolute or relative to the project root.",
+        description: "File path, relative to the working directory or absolute.",
       },
       offset: {
         type: "integer",
@@ -452,9 +462,13 @@ function pageLines(
   };
 }
 
-export async function readFile(options: ReadFileOptions): Promise<ToolResult> {
+export async function readFile(
+  options: ReadFileOptions,
+  context?: ToolContext | null,
+): Promise<ToolResult> {
   try {
-    const abs = resolvePath(options.path);
+    const base = sessionCwd(context);
+    const abs = resolvePath(options.path, base);
     await assertAllowed(abs, false);
 
     const info = await stat(abs);
@@ -503,7 +517,7 @@ export async function readFile(options: ReadFileOptions): Promise<ToolResult> {
       return {
         success: true,
         data: {
-          path: display(abs),
+          path: display(abs, base),
           format: extension,
           total_bytes: info.size,
           ...page,
@@ -564,7 +578,7 @@ export async function readFile(options: ReadFileOptions): Promise<ToolResult> {
     return {
       success: true,
       data: {
-        path: display(abs),
+        path: display(abs, base),
         start_line: offset,
         end_line: endLine,
         lines: lines.length,
@@ -585,14 +599,13 @@ export async function readFile(options: ReadFileOptions): Promise<ToolResult> {
 export const writeFileSchema: ToolSchema = {
   name: "write_file",
   description:
-    "Create or update a text file anywhere on the machine. Creates missing parent directories, replaces the whole file by default, or appends when mode is append. Returns created (new file), changed (content differed) and bytes. System directories, environment and credential files, secrets, and .git, .runtime and node_modules are refused.",
+    "Create or update a file. Creates missing parent directories, replaces the whole file by default, or appends when mode is append. Returns created (new file), changed (content differed) and bytes. System directories, environment and credential files, secrets, and .git, .runtime and node_modules are refused.",
   parameters: {
     type: "object",
     properties: {
       path: {
         type: "string",
-        description:
-          "File path, absolute or relative to the project root.",
+        description: "File path, relative to the working directory or absolute.",
       },
       content: {
         type: "string",
@@ -618,9 +631,11 @@ export interface WriteFileOptions {
 
 export async function writeFile(
   options: WriteFileOptions,
+  context?: ToolContext | null,
 ): Promise<ToolResult> {
   try {
-    const abs = resolvePath(options.path);
+    const base = sessionCwd(context);
+    const abs = resolvePath(options.path, base);
     await assertAllowed(abs, true);
 
     const content = typeof options.content === "string" ? options.content : "";
@@ -653,7 +668,7 @@ export async function writeFile(
       return {
         success: true,
         data: {
-          path: display(abs),
+          path: display(abs, base),
           mode,
           bytes,
           created: false,
@@ -674,7 +689,7 @@ export async function writeFile(
     return {
       success: true,
       data: {
-        path: display(abs),
+        path: display(abs, base),
         mode,
         bytes,
         created: existing === null,
@@ -690,14 +705,13 @@ export async function writeFile(
 export const patchSchema: ToolSchema = {
   name: "patch_file",
   description:
-    "Replace an exact string inside a text file in the project directory. old_string must match the file byte for byte and must occur exactly once unless replace_all is true; add a few surrounding lines to make it unique. Fails when the string is missing or ambiguous, so a wrong edit leaves the file untouched. Refused for environment, credential and .git paths.",
+    "Replace an exact string inside a file. old_string must match the file byte for byte and must occur exactly once unless replace_all is true; add a few surrounding lines to make it unique. Fails when the string is missing or ambiguous, so a wrong edit leaves the file untouched. Refused for environment, credential and .git paths.",
   parameters: {
     type: "object",
     properties: {
       path: {
         type: "string",
-        description:
-          "File path, absolute or relative to the project root.",
+        description: "File path, relative to the working directory or absolute.",
       },
       old_string: {
         type: "string",
@@ -730,9 +744,13 @@ function countOccurrences(text: string, needle: string) {
   return text.split(needle).length - 1;
 }
 
-export async function patchFile(options: PatchOptions): Promise<ToolResult> {
+export async function patchFile(
+  options: PatchOptions,
+  context?: ToolContext | null,
+): Promise<ToolResult> {
   try {
-    const abs = resolvePath(options.path);
+    const base = sessionCwd(context);
+    const abs = resolvePath(options.path, base);
     await assertAllowed(abs, true);
 
     const oldString =
@@ -804,7 +822,7 @@ export async function patchFile(options: PatchOptions): Promise<ToolResult> {
     return {
       success: true,
       data: {
-        path: display(abs),
+        path: display(abs, base),
         replacements: options.replace_all === true ? occurrences : 1,
         bytes,
       },
@@ -835,7 +853,7 @@ export const searchFilesSchema: ToolSchema = {
       path: {
         type: "string",
         description:
-          "Directory to search in, absolute or relative to the project root.",
+          "Directory to search in, relative to the working directory or absolute.",
         default: ".",
       },
       limit: {
@@ -963,9 +981,11 @@ async function walk(
 
 export async function searchFiles(
   options: SearchFilesOptions,
+  context?: ToolContext | null,
 ): Promise<ToolResult> {
   try {
-    const base = options.path ? resolvePath(options.path) : ROOT;
+    const cwd = sessionCwd(context);
+    const base = options.path ? resolvePath(options.path, cwd) : cwd;
     await assertAllowed(base, false);
 
     const info = await stat(base);
@@ -1014,7 +1034,7 @@ export async function searchFiles(
     });
 
     if (!pattern) {
-      const files = candidates.slice(0, limit).map(display);
+      const files = candidates.slice(0, limit).map((file) => display(file, cwd));
 
       return {
         success: true,
@@ -1058,7 +1078,7 @@ export async function searchFiles(
         }
 
         matches.push({
-          path: display(abs),
+          path: display(abs, cwd),
           line: index + 1,
           text: line.trim().slice(0, MAX_MATCH_TEXT),
         });
