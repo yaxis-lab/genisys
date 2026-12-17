@@ -14,7 +14,7 @@ export interface PageInfo {
 
 export type Content = {
   success: boolean;
-  data: string | null;
+  data: unknown;
   error: string | null;
 };
 

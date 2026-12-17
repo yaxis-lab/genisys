@@ -21,7 +21,7 @@ import {
 import { createInterface } from "node:readline";
 import type { ToolResult, ToolSchema } from "@/types";
 import { clamp } from "@/utils/extras";
-import { isOfficeExtension, officeText } from "./office";
+import { isOfficeExtension, officeText } from "../utils/office";
 import { sessionCwd, type ToolContext } from "./session";
 
 const DEFAULT_BYTES = 16 * 1024;

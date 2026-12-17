@@ -23,6 +23,7 @@ const server = Bun.serve({
   port: env.PORT,
   hostname: HOST,
   fetch: app.fetch,
+  idleTimeout: 255,
 });
 
 const runtime = publishRuntime(server.port!);

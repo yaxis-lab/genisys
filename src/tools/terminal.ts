@@ -122,7 +122,7 @@ const BLOCKED: { pattern: RegExp; reason: string }[] = [
 export const schema: ToolSchema = {
   name: "terminal",
   description:
-    "Run a shell command on this machine. Every call starts a fresh shell process, and the working directory plus exported variables carry over between calls in the same conversation. Any command is allowed, including creating, editing and moving files, running project toolchains and scripts. Refused: deleting files, privilege escalation, system directories such as /etc, /usr, /System and /Library, protected paths such as .env, .git, .ssh, .aws and credentials, and global package installs. Long output is truncated; run one command per call and read the exit code.",
+    "Run shell commands. Refused commands: deleting files, privilege escalation, system directories such as /etc, /usr, /System and /Library, protected paths such as .env, .git, .ssh, .aws and credentials, and global package installs. Long output is truncated.",
   parameters: {
     type: "object",
     properties: {

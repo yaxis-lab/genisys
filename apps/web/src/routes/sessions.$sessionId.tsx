@@ -28,7 +28,7 @@ import {
 } from "@/components/ui/trace";
 import { useInfiniteConversation, useSessionStream } from "@/hooks/use-session";
 import { clearSession } from "@/lib/session-stream";
-import type { ConversationMessage } from "@/types";
+import type { Content, ConversationMessage } from "@/types";
 
 export const Route = createFileRoute("/sessions/$sessionId")({
   component: SessionPage,
@@ -177,7 +177,7 @@ function ItemView({
     return <ToolTrace item={item} />;
   }
 
-  const text = item.content.data ?? "";
+  const text = messageText(item.content);
 
   if (item.role === "user") {
     return (
@@ -219,7 +219,7 @@ function ToolTrace({ item }: { item: ConversationMessage }) {
   );
   const preview = args.replace(/\s+/g, " ").slice(0, 48);
   const status = item.toolStatus ?? "done";
-  const result = item.content.data;
+  const result = toolResultText(item.toolName, item.content);
 
   return (
     <Trace className="-my-1" >
@@ -251,7 +251,7 @@ function ToolTrace({ item }: { item: ConversationMessage }) {
   );
 }
 
-function OutputBlock({ label, value }: { label: string; value: string }) {
+function OutputBlock({ label, value }: { label: string; value: unknown }) {
   const ref = useRef<HTMLPreElement>(null);
 
   return (
@@ -263,13 +263,146 @@ function OutputBlock({ label, value }: { label: string; value: string }) {
         ref={ref}
         className={cn(
           "bg-muted/50 rounded-md px-4 py-3 scroll-py-3 font-mono text-xs wrap-break-word whitespace-pre-wrap",
-          "max-h-24 overflow-y-auto",
+          "max-h-80 overflow-y-auto",
         )}
       >
-        {value}
+        {asText(value)}
       </pre>
     </div>
   );
+}
+
+function messageText(content: Content) {
+  if (typeof content.data !== "string") {
+    return asText(content.data);
+  }
+
+  let text = content.data;
+
+  for (let pass = 0; pass < 3; pass += 1) {
+    const next = parseWrapper(text);
+
+    if (next === null) {
+      break;
+    }
+
+    text = next;
+  }
+
+  return text;
+}
+
+function parseWrapper(text: string) {
+  const trimmed = text.trim();
+
+  if (!trimmed.startsWith("{")) {
+    return null;
+  }
+
+  try {
+    const parsed = JSON.parse(trimmed) as { success?: unknown; data?: unknown };
+
+    if (
+      parsed === null ||
+      typeof parsed !== "object" ||
+      !("success" in parsed) ||
+      !("data" in parsed)
+    ) {
+      return null;
+    }
+
+    return typeof parsed.data === "string" ? parsed.data : asText(parsed.data);
+  } catch {
+    return null;
+  }
+}
+
+function toolResultText(name: string | null, content: Content) {
+  if (content.error) {
+    return content.error;
+  }
+
+  const payload = unwrap(content.data);
+
+  if (typeof payload === "string") {
+    return payload;
+  }
+
+  if (!payload || typeof payload !== "object") {
+    return asText(payload);
+  }
+
+  const data = payload as Record<string, unknown>;
+
+  switch (name) {
+    case "read_file":
+      if (typeof data.content === "string") {
+        return data.clipped_line
+          ? `${data.content}\n[line clipped]`
+          : data.content;
+      }
+      break;
+    case "write_file":
+      if (typeof data.path === "string") {
+        return data.created
+          ? `${data.path} (created)`
+          : data.changed === false
+            ? `${data.path} (unchanged)`
+            : `${data.path} (updated)`;
+      }
+      break;
+    case "patch_file":
+      if (typeof data.path === "string") {
+        const count = typeof data.replacements === "number" ? data.replacements : 1;
+
+        return `${data.path} (${count} replacement${count === 1 ? "" : "s"})`;
+      }
+      break;
+    case "search_files": {
+      if (Array.isArray(data.matches)) {
+        return data.matches
+          .map((match) => {
+            const item = match as { path?: string; line?: number; text?: string };
+
+            return `${item.path ?? ""}:${item.line ?? 0}: ${item.text ?? ""}`;
+          })
+          .join("\n");
+      }
+
+      if (Array.isArray(data.files)) {
+        return data.files.join("\n");
+      }
+      break;
+    }
+  }
+
+  return asText(payload);
+}
+
+function unwrap(value: unknown) {
+  if (value !== null && typeof value === "object" && "success" in value && "data" in value) {
+    const wrapper = value as { success?: boolean; data?: unknown; error?: string | null };
+
+    return wrapper.error ?? wrapper.data ?? null;
+  }
+
+  return value;
+}
+
+function asText(value: unknown) {
+  if (typeof value === "string") {
+    return value;
+  }
+
+  if (value === null || value === undefined) {
+    return "";
+  }
+
+  try {
+    return JSON.stringify(value, null, 2);
+  } catch {
+    return String(value);
+  }
 }
 
 function formatToolArgs(args: string) {
