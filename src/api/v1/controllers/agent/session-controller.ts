@@ -1,0 +1,304 @@
+import type { Context } from "hono";
+import { streamSSE } from "hono/streaming";
+import { randomUUID } from "crypto";
+import { and, asc, desc, eq, type SQL } from "drizzle-orm";
+import { streamAgent } from "@/agent";
+import { generateTitle, initialName } from "@/utils/session";
+import { Message, type Role } from "@/chat";
+import db from "@/db";
+import { conversationTable, sessionTable } from "@/db/schema/session";
+import type {
+  ConversationBodySchema,
+  ListSessionConversationSchema,
+  SessionIdSchema,
+} from "@/api/v1/validators/session";
+import { decodeCursor, keysetBefore, toPage } from "@/api/v1/pagination";
+
+export async function getConversation(
+  c: Context,
+  params: SessionIdSchema,
+  query: ListSessionConversationSchema,
+) {
+  try {
+    const sessionId = params.sessionId;
+    const [session] = await db
+      .select()
+      .from(sessionTable)
+      .where(eq(sessionTable.id, sessionId))
+      .limit(1);
+
+    if (!session) {
+      return c.json(
+        {
+          success: false,
+          data: null,
+          message: "not_found",
+          error: "Session not found",
+        },
+        404,
+      );
+    }
+
+    const cursor = query.cursor ? decodeCursor(query.cursor) : null;
+    const filters: SQL[] = [eq(conversationTable.sessionId, sessionId)];
+
+    if (cursor) {
+      filters.push(
+        keysetBefore(
+          [conversationTable.createdAt, conversationTable.id],
+          [new Date(Number(cursor.createdAt)), String(cursor.id)],
+        ),
+      );
+    }
+
+    const rows = await db
+      .select()
+      .from(conversationTable)
+      .where(and(...filters))
+      .orderBy(desc(conversationTable.createdAt), desc(conversationTable.id))
+      .limit(query.limit + 1);
+
+    const page = toPage(rows, query.limit, (row) => ({
+      createdAt: row.createdAt.getTime(),
+      id: row.id,
+    }));
+
+    return c.json({
+      success: true,
+      data: page.data.map((row) => ({
+        id: row.id,
+        sessionId: row.sessionId,
+        conversationId: row.conversationId,
+        role: row.role,
+        content: row.content,
+        toolCallId: row.toolCallId,
+        toolName: row.toolName,
+        toolArgs: row.toolArgs,
+        toolStatus: row.toolStatus,
+        promptTokens: row.promptTokens,
+        completionTokens: row.completionTokens,
+        totalTokens: row.totalTokens,
+        createdAt: row.createdAt.getTime(),
+      })),
+      error: null,
+      message: "success",
+      pagination: page.pagination,
+    });
+  } catch (error) {
+    return c.json(
+      {
+        success: false,
+        data: null,
+        error: "internal_server_error",
+        message: "Internal server error",
+      },
+      500,
+    );
+  }
+}
+
+export async function conversation(c: Context, body: ConversationBodySchema) {
+  let session: { id: string; name: string } | null = null;
+
+  try {
+    const sessions = await db
+      .select({
+        id: sessionTable.id,
+        name: sessionTable.name,
+      })
+      .from(sessionTable)
+      .where(eq(sessionTable.id, body.sessionId))
+      .limit(1);
+    session = sessions[0] ?? null;
+
+    await db
+      .insert(sessionTable)
+      .values({ id: body.sessionId, name: initialName(body.prompt) })
+      .onConflictDoNothing({ target: sessionTable.id });
+
+    await db.insert(conversationTable).values({
+      role: "user",
+      conversationId: randomUUID(),
+      sessionId: body.sessionId,
+      content: { success: true, data: body.prompt, error: null },
+    });
+  } catch (error) {
+    return c.json(
+      {
+        success: false,
+        data: null,
+        error: "internal_server_error",
+        message: "Internal server error",
+      },
+      500,
+    );
+  }
+
+  let response = "";
+  const conversation = await db
+    .select()
+    .from(conversationTable)
+    .where(eq(conversationTable.sessionId, body.sessionId))
+    .orderBy(asc(conversationTable.createdAt));
+
+  const messages = conversation
+    .map((message) => {
+      return new Message({
+        role: message.role as Role,
+        content: message.role === "tool" ? "" : JSON.stringify(message.content),
+        toolCallId: message.toolCallId,
+        toolName: message.toolName,
+        toolArgs: message.toolArgs,
+        toolResult:
+          message.role === "tool" ? JSON.stringify(message.content) : null,
+        timestamp: message.createdAt.getTime().toString(),
+      });
+    })
+    .sort((a, b) => {
+      return Number(a.timestamp ?? 0) - Number(b.timestamp ?? 0);
+    });
+
+  return streamSSE(c, async (stream) => {
+    let tick = Date.now();
+    const nextCreatedAt = () => new Date(tick++);
+    const toolRows = new Map<
+      string,
+      { conversationId: string; name: string; args: string }
+    >();
+    const usageByRequest = new Map<
+      string,
+      {
+        promptTokens: number;
+        completionTokens: number;
+        totalTokens: number;
+      }
+    >();
+
+    try {
+      for await (const event of streamAgent(messages, {
+        sessionId: body.sessionId,
+      })) {
+        if (stream.aborted) break;
+
+        if (event.type === "text") {
+          response += event.text;
+        }
+
+        if (event.type === "tool_call") {
+          const toolConversationId = randomUUID();
+          toolRows.set(event.id, {
+            conversationId: toolConversationId,
+            name: event.name,
+            args: event.args,
+          });
+
+          await db.insert(conversationTable).values({
+            role: "tool",
+            conversationId: toolConversationId,
+            sessionId: body.sessionId,
+            toolCallId: event.id,
+            toolName: event.name,
+            toolArgs: event.args,
+            toolStatus: "running",
+            content: {
+              success: true,
+              data: "",
+              error: null,
+            },
+            createdAt: nextCreatedAt(),
+          });
+        }
+
+        if (event.type === "tool_result") {
+          const row = toolRows.get(event.id);
+
+          if (row) {
+            await db
+              .update(conversationTable)
+              .set({
+                toolCallId: event.id,
+                toolName: row.name,
+                toolArgs: row.args,
+                toolStatus: "done",
+                content: {
+                  success: event.content?.success ?? false,
+                  data: event.content?.data,
+                  error: event.content?.error ?? "",
+                },
+                updatedAt: nextCreatedAt(),
+              })
+              .where(eq(conversationTable.conversationId, row.conversationId));
+          }
+        }
+
+        if (event.type === "usage") {
+          usageByRequest.set(event.id, {
+            promptTokens: event.promptTokens,
+            completionTokens: event.completionTokens,
+            totalTokens: event.totalTokens,
+          });
+        }
+
+        await stream.writeSSE({
+          event: event.type,
+          data: JSON.stringify(event),
+        });
+      }
+
+      if (!stream.aborted) {
+        const usage = [...usageByRequest.values()].reduce(
+          (total, item) => ({
+            promptTokens: total.promptTokens + item.promptTokens,
+            completionTokens: total.completionTokens + item.completionTokens,
+            totalTokens: total.totalTokens + item.totalTokens,
+          }),
+          { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+        );
+
+        await db.insert(conversationTable).values({
+          role: "assistant",
+          conversationId: randomUUID(),
+          sessionId: body.sessionId,
+          content: {
+            success: true,
+            data: response,
+            error: null,
+          },
+          promptTokens: usageByRequest.size > 0 ? usage.promptTokens : null,
+          completionTokens:
+            usageByRequest.size > 0 ? usage.completionTokens : null,
+          totalTokens: usageByRequest.size > 0 ? usage.totalTokens : null,
+          createdAt: nextCreatedAt(),
+        });
+
+        if (!session) {
+          const title = await generateTitle(body.prompt, response);
+
+          if (title) {
+            await db
+              .update(sessionTable)
+              .set({ name: title })
+              .where(eq(sessionTable.id, body.sessionId));
+
+            await stream.writeSSE({
+              event: "title",
+              data: JSON.stringify({ sessionId: body.sessionId, title }),
+            });
+          }
+        }
+
+        await stream.writeSSE({ event: "done", data: "{}" });
+      }
+    } catch (error) {
+      await stream.writeSSE({
+        event: "error",
+        data: JSON.stringify({
+          success: false,
+          data: null,
+          error: "internal_server_error",
+          message: "The agent stopped before it could finish this reply.",
+        }),
+      });
+    }
+  });
+}

@@ -6,26 +6,16 @@ import type { ToolSchema } from "@/types";
 const openrouter = new OpenRouter({
   apiKey: env.OPENROUTER_API_KEY,
 });
-
-export const allowedModels = [
-  {
-    model: "nvidia/nemotron-3.5-super-vl:free",
-  },
-  {
-    model: "deepseek-v14-1017",
-  },
-] as const;
-
-export type AllowedModel = (typeof allowedModels)[number]["model"];
 export interface Tool {
   type: "function";
   function: ToolSchema;
 }
 
 export interface ChatCompletionRequest {
-  model: AllowedModel;
+  model: string;
   messages: Message[];
   tools?: Tool[];
+  toolChoice?: "auto" | "none" | "required";
 }
 
 export function parseTools(tools: ToolSchema[]) {
@@ -40,6 +30,7 @@ export async function streamChatCompletion(request: ChatCompletionRequest) {
     model: request.model,
     messages: request.messages,
     tools: request.tools,
+    toolChoice: request.toolChoice,
     stream: true,
   } as const;
 
@@ -49,4 +40,3 @@ export async function streamChatCompletion(request: ChatCompletionRequest) {
 
   return stream;
 }
-

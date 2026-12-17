@@ -1,6 +1,21 @@
 import z from "zod";
 
+const sqliteFileName = z
+  .string()
+  .trim()
+  .min(1, "DB_FILE_NAME is required")
+  .max(255, "DB_FILE_NAME must be 255 characters or fewer")
+  .regex(
+    /^[A-Za-z0-9_-][A-Za-z0-9._-]*\.(sqlite)$/i,
+    "DB_FILE_NAME must be a plain file name ending in .sqlite",
+  );
+
 const envSchema = z.object({
+  // server
+  PORT: z.coerce.number().int().min(0).max(65535).default(0),
+  API_TOKEN: z.string().min(16, "API_TOKEN must be at least 16 characters").optional(),
+  // DB
+  DB_FILE_NAME: sqliteFileName.default("db.sqlite"),
   // providers
   OPENROUTER_API_KEY: z.string().min(1, "OPENROUTER_API_KEY is required"),
   // tools

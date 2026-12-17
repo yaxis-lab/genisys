@@ -1,0 +1,27 @@
+import { Hono } from "hono";
+import { zValidator } from "@hono/zod-validator";
+import {
+  conversation,
+  getConversation,
+} from "@/api/v1/controllers/agent/session-controller";
+import {
+  conversationBodySchema,
+  listSessionConversationSchema,
+  sessionIdSchema,
+} from "@/api/v1/validators/session";
+import { validationHook } from "@/api/v1/validation-hook";
+
+export const sessionRouter = new Hono();
+
+sessionRouter.get(
+  "/:sessionId/conversation",
+  zValidator("param", sessionIdSchema, validationHook),
+  zValidator("query", listSessionConversationSchema, validationHook),
+  (c) => getConversation(c, c.req.valid("param"), c.req.valid("query")),
+);
+
+sessionRouter.post(
+  "/conversation",
+  zValidator("json", conversationBodySchema, validationHook),
+  (c) => conversation(c, c.req.valid("json")),
+);
