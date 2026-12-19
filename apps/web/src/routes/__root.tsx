@@ -9,7 +9,7 @@ function RootLayout() {
       <main className="w-full h-full bg-background">
         <SidebarProvider className="h-svh min-h-0">
           <AppSidebar />
-          <div className="flex min-h-0 w-full flex-1 flex-col p-1">
+          <div className="flex min-h-0 w-full flex-1 flex-col">
             <Outlet />
           </div>
         </SidebarProvider>

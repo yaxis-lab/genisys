@@ -56,6 +56,49 @@ export async function getSessions(c: Context, query: ListSessionsSchema) {
   }
 }
 
+export async function getSession(c: Context, params: SessionIdSchema) {
+  try {
+    const sessionId = params.sessionId;
+    const [session] = await db
+      .select()
+      .from(sessionTable)
+      .where(eq(sessionTable.id, sessionId))
+      .limit(1);
+
+    if (!session) {
+      return c.json(
+        {
+          success: false,
+          data: null,
+          message: "not_found",
+          error: "Session not found",
+        },
+        404,
+      );
+    }
+
+    return c.json(
+      {
+        success: true,
+        data: session,
+        error: null,
+        message: "success",
+      },
+      200,
+    );
+  } catch (error) {
+    return c.json(
+      {
+        success: false,
+        data: null,
+        error: "internal_server_error",
+        message: "Internal server error",
+      },
+      500,
+    );
+  }
+}
+
 export async function getConversation(
   c: Context,
   params: SessionIdSchema,

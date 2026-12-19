@@ -157,6 +157,39 @@ export function useInfiniteSessions(query: SessionsQuery = {}) {
   };
 }
 
+export interface SessionResponse {
+  success: boolean;
+  data: Session;
+  error: string | null;
+  message: string;
+}
+
+export interface SessionQuery {
+  sessionId: string;
+}
+
+const fetchSession = (key: string) => api<SessionResponse>(key);
+
+export function sessionKey({ sessionId }: SessionQuery) {
+  return `/api/v1/sessions/${sessionId}`;
+}
+
+export function useSession(query: SessionQuery) {
+  const key = sessionKey(query);
+  const { data, error, isLoading, isValidating, mutate } = useSWR<
+    SessionResponse,
+    ApiError
+  >(key, fetchSession);
+
+  return {
+    session: data?.data,
+    isLoading,
+    isValidating,
+    error: error ?? null,
+    refresh: mutate,
+  };
+}
+
 export function useSessionStream(sessionId: string) {
   const state = useSyncExternalStore(
     (listener) => subscribeSession(sessionId, listener),

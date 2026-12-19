@@ -26,9 +26,14 @@ import {
   TraceLine,
   TraceTitle,
 } from "@/components/ui/trace";
-import { useInfiniteConversation, useSessionStream } from "@/hooks/use-session";
+import {
+  useInfiniteConversation,
+  useSession,
+  useSessionStream,
+} from "@/hooks/use-session";
 import { clearSession } from "@/lib/session-stream";
 import type { Content, ConversationMessage } from "@/types";
+import { SidebarTrigger } from "@/components/ui/sidebar";
 
 export const Route = createFileRoute("/sessions/$sessionId")({
   component: SessionPage,
@@ -36,6 +41,12 @@ export const Route = createFileRoute("/sessions/$sessionId")({
 
 function SessionPage() {
   const { sessionId } = Route.useParams();
+  const {
+    session,
+    isLoading: isSessionLoading,
+    isValidating: isSessionValidating,
+    refresh: sessionRefresh,
+  } = useSession({ sessionId });
   const { messages, hasMore, loadMore, isLoading, isValidating, refresh } =
     useInfiniteConversation({
       sessionId,
@@ -92,30 +103,13 @@ function SessionPage() {
   }, [messages, liveItems, startedAt]);
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <header className="flex items-center gap-2 border-b px-3 py-2">
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Back to home"
-          onClick={() => void navigate({ to: "/" })}
-        >
-          <ArrowLeftIcon />
-        </Button>
-        <span className="text-sm text-muted-foreground">
-          {sessionId.slice(0, 8)}
+    <div className="flex h-full min-h-0 flex-col bg-background text-foreground">
+      <header className="flex items-center gap-2 border-b border-white/8 bg-surface-canvas px-3 py-2 backdrop-blur-md">
+        <SidebarTrigger className="text-muted-foreground cursor-pointer" />
+        <span className="h-4 w-px shrink-0 bg-white/8" />
+        <span className="truncate text-[13px] font-semibold tracking-tight text-foreground max-w-xs text-ellipsis">
+          {session?.name}
         </span>
-        {status === "streaming" ? (
-          <Button
-            variant="outline"
-            size="sm"
-            className="ml-auto"
-            onClick={stop}
-          >
-            <SquareIcon />
-            Stop
-          </Button>
-        ) : null}
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col">
@@ -182,9 +176,9 @@ function ItemView({
   if (item.role === "user") {
     return (
       <Message align="end">
-        <MessageContent>
-          <Bubble align="end">
-            <BubbleContent className="whitespace-pre-wrap">
+        <MessageContent >
+          <Bubble align="end" >
+            <BubbleContent className="whitespace-pre-wrap! rounded-2xl! text-sm! bg-surface-muted! text-foreground!" >
               {text}
             </BubbleContent>
           </Bubble>
@@ -222,7 +216,7 @@ function ToolTrace({ item }: { item: ConversationMessage }) {
   const result = toolResultText(item.toolName, item.content);
 
   return (
-    <Trace className="-my-1" >
+    <Trace className="-my-1">
       <TraceCollapsible>
         <TraceCollapsibleTrigger>
           <TraceLine
@@ -353,7 +347,8 @@ function toolResultText(name: string | null, content: Content) {
       break;
     case "patch_file":
       if (typeof data.path === "string") {
-        const count = typeof data.replacements === "number" ? data.replacements : 1;
+        const count =
+          typeof data.replacements === "number" ? data.replacements : 1;
 
         return `${data.path} (${count} replacement${count === 1 ? "" : "s"})`;
       }
@@ -362,7 +357,11 @@ function toolResultText(name: string | null, content: Content) {
       if (Array.isArray(data.matches)) {
         return data.matches
           .map((match) => {
-            const item = match as { path?: string; line?: number; text?: string };
+            const item = match as {
+              path?: string;
+              line?: number;
+              text?: string;
+            };
 
             return `${item.path ?? ""}:${item.line ?? 0}: ${item.text ?? ""}`;
           })
@@ -380,8 +379,17 @@ function toolResultText(name: string | null, content: Content) {
 }
 
 function unwrap(value: unknown) {
-  if (value !== null && typeof value === "object" && "success" in value && "data" in value) {
-    const wrapper = value as { success?: boolean; data?: unknown; error?: string | null };
+  if (
+    value !== null &&
+    typeof value === "object" &&
+    "success" in value &&
+    "data" in value
+  ) {
+    const wrapper = value as {
+      success?: boolean;
+      data?: unknown;
+      error?: string | null;
+    };
 
     return wrapper.error ?? wrapper.data ?? null;
   }
