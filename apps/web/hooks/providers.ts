@@ -13,18 +13,20 @@ export interface ModelsResponse {
 
 export interface ModelsQuery {
   limit?: number;
-  cursor?: string | null;
+  page?: number;
   search?: string;
 }
 
 export function modelsKey({
   limit = 10,
-  cursor,
+  page = 1,
   search,
 }: ModelsQuery): string | null {
-  const params = new URLSearchParams({ limit: String(limit) });
+  const params = new URLSearchParams({
+    limit: String(limit),
+    page: String(page),
+  });
 
-  if (cursor) params.set("cursor", cursor);
   if (search) params.set("search", search);
 
   return `/api/v1/models?${params.toString()}`;
@@ -43,7 +45,6 @@ export function useGetModels(query?: ModelsQuery) {
     models: data?.data ?? [],
     pagination: data?.pagination ?? null,
     hasMore: data?.pagination.hasMore ?? false,
-    nextCursor: data?.pagination.nextCursor ?? null,
     isLoading,
     isValidating,
     error: error ?? null,
@@ -57,10 +58,7 @@ export function useInfiniteModels(query: ModelsQuery) {
       (index, previous) => {
         if (index > 0 && !previous?.pagination.hasMore) return null;
 
-        return modelsKey({
-          ...query,
-          cursor: index === 0 ? null : previous?.pagination.nextCursor,
-        });
+        return modelsKey({ ...query, page: index + 1 });
       },
       fetchModels,
       { revalidateFirstPage: false },

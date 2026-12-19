@@ -1,7 +1,7 @@
 import type { Context } from "hono";
 import { streamSSE } from "hono/streaming";
 import { randomUUID } from "crypto";
-import { and, asc, desc, eq, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, type SQL } from "drizzle-orm";
 import { streamAgent } from "@/agent";
 import { generateTitle, initialName } from "@/utils/session";
 import { Message, type Role } from "@/chat";
@@ -10,9 +10,51 @@ import { conversationTable, sessionTable } from "@/db/schema/session";
 import type {
   ConversationBodySchema,
   ListSessionConversationSchema,
+  ListSessionsSchema,
   SessionIdSchema,
 } from "@/api/v1/validators/session";
-import { decodeCursor, keysetBefore, toPage } from "@/api/v1/pagination";
+import { toPage } from "@/api/v1/pagination";
+
+export async function getSessions(c: Context, query: ListSessionsSchema) {
+  try {
+    const total = await db.select({ value: count() }).from(sessionTable);
+    const totalCount = total[0]?.value ?? 0;
+
+    const rows = await db
+      .select()
+      .from(sessionTable)
+      .orderBy(desc(sessionTable.createdAt), desc(sessionTable.id))
+      .limit(query.limit)
+      .offset((query.page - 1) * query.limit);
+
+    const page = toPage(rows, query.limit, query.page, totalCount);
+
+    return c.json({
+      success: true,
+      data: page.data.map((row) => ({
+        id: row.id,
+        name: row.name,
+        archived: row.archived,
+        pinned: row.pinned,
+        createdAt: row.createdAt?.getTime() ?? 0,
+        updatedAt: row.updatedAt?.getTime() ?? 0,
+      })),
+      error: null,
+      message: "success",
+      pagination: page.pagination,
+    });
+  } catch (error) {
+    return c.json(
+      {
+        success: false,
+        data: null,
+        error: "internal_server_error",
+        message: "Internal server error",
+      },
+      500,
+    );
+  }
+}
 
 export async function getConversation(
   c: Context,
@@ -39,29 +81,22 @@ export async function getConversation(
       );
     }
 
-    const cursor = query.cursor ? decodeCursor(query.cursor) : null;
-    const filters: SQL[] = [eq(conversationTable.sessionId, sessionId)];
+    const total = await db
+      .select({ value: count() })
+      .from(conversationTable)
+      .where(eq(conversationTable.sessionId, sessionId));
 
-    if (cursor) {
-      filters.push(
-        keysetBefore(
-          [conversationTable.createdAt, conversationTable.id],
-          [new Date(Number(cursor.createdAt)), String(cursor.id)],
-        ),
-      );
-    }
+    const totalCount = total[0]?.value ?? 0;
 
     const rows = await db
       .select()
       .from(conversationTable)
-      .where(and(...filters))
+      .where(eq(conversationTable.sessionId, sessionId))
       .orderBy(desc(conversationTable.createdAt), desc(conversationTable.id))
-      .limit(query.limit + 1);
+      .limit(query.limit)
+      .offset((query.page - 1) * query.limit);
 
-    const page = toPage(rows, query.limit, (row) => ({
-      createdAt: row.createdAt.getTime(),
-      id: row.id,
-    }));
+    const page = toPage(rows, query.limit, query.page, totalCount);
 
     return c.json({
       success: true,

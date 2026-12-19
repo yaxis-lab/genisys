@@ -8,8 +8,19 @@ export interface ModelRecord {
 
 export interface PageInfo {
   limit: number;
+  page: number;
+  totalCount: number;
+  totalPages: number;
   hasMore: boolean;
-  nextCursor: string | null;
+}
+
+export interface Session {
+  id: string;
+  name: string;
+  archived: boolean;
+  pinned: boolean;
+  createdAt: number;
+  updatedAt: number;
 }
 
 export type Content = {

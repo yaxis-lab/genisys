@@ -8,36 +8,33 @@ import {
   stopSession,
   subscribeSession,
 } from "@/lib/session-stream";
-import type { ConversationMessage } from "@/types";
+import type { ConversationMessage, PageInfo, Session } from "@/types";
 
 export interface ConversationResponse {
   success: boolean;
   data: ConversationMessage[];
   error: string | null;
   message: string;
-  pagination: {
-    limit: number;
-    hasMore: boolean;
-    nextCursor: string | null;
-  };
+  pagination: PageInfo;
 }
 
 export interface ConversationQuery {
   sessionId?: string | null;
   limit?: number;
-  cursor?: string | null;
+  page?: number;
 }
 
 export function conversationKey({
   sessionId,
   limit = 30,
-  cursor,
+  page = 1,
 }: ConversationQuery): string | null {
   if (!sessionId) return null;
 
-  const params = new URLSearchParams({ limit: String(limit) });
-
-  if (cursor) params.set("cursor", cursor);
+  const params = new URLSearchParams({
+    limit: String(limit),
+    page: String(page),
+  });
 
   return `/api/v1/sessions/${sessionId}/conversation?${params.toString()}`;
 }
@@ -55,7 +52,6 @@ export function useGetConversation(query: ConversationQuery) {
     messages: data?.data ?? [],
     pagination: data?.pagination ?? null,
     hasMore: data?.pagination.hasMore ?? false,
-    nextCursor: data?.pagination.nextCursor ?? null,
     isLoading,
     isValidating,
     error: error ?? null,
@@ -69,10 +65,7 @@ export function useInfiniteConversation(query: ConversationQuery) {
       (index, previous) => {
         if (index > 0 && !previous?.pagination.hasMore) return null;
 
-        return conversationKey({
-          ...query,
-          cursor: index === 0 ? null : previous?.pagination.nextCursor,
-        });
+        return conversationKey({ ...query, page: index + 1 });
       },
       fetchConversation,
       { revalidateFirstPage: false },
@@ -89,6 +82,77 @@ export function useInfiniteConversation(query: ConversationQuery) {
     isValidating,
     error: error ?? null,
     loadMore: () => setSize(size + 1),
+    loadLess: () => setSize(1),
+    refresh: mutate,
+  };
+}
+
+export interface SessionsResponse {
+  success: boolean;
+  data: Session[];
+  error: string | null;
+  message: string;
+  pagination: PageInfo;
+}
+
+export interface SessionsQuery {
+  limit?: number;
+  page?: number;
+}
+
+export function sessionsKey({ limit = 20, page = 1 }: SessionsQuery = {}) {
+  const params = new URLSearchParams({
+    limit: String(limit),
+    page: String(page),
+  });
+
+  return `/api/v1/sessions?${params.toString()}`;
+}
+
+const fetchSessions = (key: string) => api<SessionsResponse>(key);
+
+export function useGetSessions(query: SessionsQuery = {}) {
+  const key = sessionsKey(query);
+  const { data, error, isLoading, isValidating, mutate } = useSWR<
+    SessionsResponse,
+    ApiError
+  >(key, fetchSessions);
+
+  return {
+    sessions: data?.data ?? [],
+    pagination: data?.pagination ?? null,
+    hasMore: data?.pagination.hasMore ?? false,
+    isLoading,
+    isValidating,
+    error: error ?? null,
+    refresh: mutate,
+  };
+}
+
+export function useInfiniteSessions(query: SessionsQuery = {}) {
+  const { data, error, size, setSize, isLoading, isValidating, mutate } =
+    useSWRInfinite<SessionsResponse, ApiError>(
+      (index, previous) => {
+        if (index > 0 && !previous?.pagination.hasMore) return null;
+
+        return sessionsKey({ ...query, page: index + 1 });
+      },
+      fetchSessions,
+      { revalidateFirstPage: false },
+    );
+
+  const pages = data ?? [];
+  const last = pages.at(-1);
+
+  return {
+    sessions: pages.flatMap((page) => page.data),
+    pagination: last?.pagination ?? null,
+    hasMore: last?.pagination.hasMore ?? false,
+    isLoading,
+    isValidating,
+    error: error ?? null,
+    loadMore: () => setSize(size + 1),
+    loadLess: () => setSize(1),
     refresh: mutate,
   };
 }

@@ -1,8 +1,8 @@
 import type { Context } from "hono";
-import { and, asc, like, type SQL } from "drizzle-orm";
+import { and, asc, count, like, type SQL } from "drizzle-orm";
 import db from "@/db";
 import { modelTable } from "@/db/schema/providers";
-import { decodeCursor, keysetAfter, toPage } from "@/api/v1/pagination";
+import { toPage } from "@/api/v1/pagination";
 import type { ListModelsQuerySchema } from "@/api/v1/validators/models";
 
 export interface GroupedModel {
@@ -14,33 +14,26 @@ export interface GroupedModel {
 
 export async function getModels(c: Context, query: ListModelsQuerySchema) {
   try {
-    const cursor = query.cursor ? decodeCursor(query.cursor) : null;
     const filters: SQL[] = [];
 
     if (query.search) {
       filters.push(like(modelTable.name, `%${query.search}%`));
     }
 
-    if (cursor) {
-      filters.push(
-        keysetAfter(
-          [modelTable.name, modelTable.id],
-          [String(cursor.name), String(cursor.id)],
-        ),
-      );
-    }
+    const where = filters.length > 0 ? and(...filters) : undefined;
+
+    const total = await db.select({ value: count() }).from(modelTable).where(where);
+    const totalCount = total[0]?.value ?? 0;
 
     const rows = await db
       .select()
       .from(modelTable)
-      .where(filters.length > 0 ? and(...filters) : undefined)
+      .where(where)
       .orderBy(asc(modelTable.name), asc(modelTable.id))
-      .limit(query.limit + 1);
+      .limit(query.limit)
+      .offset((query.page - 1) * query.limit);
 
-    const page = toPage(rows, query.limit, (row) => ({
-      name: row.name,
-      id: row.id,
-    }));
+    const page = toPage(rows, query.limit, query.page, totalCount);
 
     return c.json({
       success: true,

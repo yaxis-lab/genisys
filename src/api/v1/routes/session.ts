@@ -3,15 +3,23 @@ import { zValidator } from "@hono/zod-validator";
 import {
   conversation,
   getConversation,
+  getSessions,
 } from "@/api/v1/controllers/agent/session-controller";
 import {
   conversationBodySchema,
   listSessionConversationSchema,
+  listSessionsSchema,
   sessionIdSchema,
 } from "@/api/v1/validators/session";
 import { validationHook } from "@/api/v1/validation-hook";
 
 export const sessionRouter = new Hono();
+
+sessionRouter.get(
+  "/",
+  zValidator("query", listSessionsSchema, validationHook),
+  (c) => getSessions(c, c.req.valid("query")),
+);
 
 sessionRouter.get(
   "/:sessionId/conversation",

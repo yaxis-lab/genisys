@@ -154,6 +154,17 @@ interface RunResult {
   env: Record<string, string> | null;
 }
 
+const DEVICE_FILES = new Set([
+  "/dev/null",
+  "/dev/stdout",
+  "/dev/stderr",
+  "/dev/tty",
+]);
+
+function deviceFile(abs: string) {
+  return DEVICE_FILES.has(abs) || /^\/dev\/fd\/\d+$/.test(abs);
+}
+
 function inside(base: string, target: string) {
   return target === base || target.startsWith(base + sep);
 }
@@ -207,6 +218,10 @@ export function inspectPath(raw: string, cwd: string) {
 
   if (absolute === "/") {
     return "The filesystem root is off limits.";
+  }
+
+  if (deviceFile(absolute)) {
+    return null;
   }
 
   const root = denyRoot(absolute);

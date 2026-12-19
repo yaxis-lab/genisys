@@ -1,5 +1,4 @@
 import { Link, Outlet, createRootRoute } from "@tanstack/react-router";
-import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import AppSidebar from "@/components/app-sidebar";
@@ -7,13 +6,14 @@ import AppSidebar from "@/components/app-sidebar";
 function RootLayout() {
   return (
     <TooltipProvider>
-      <SidebarProvider className="h-svh min-h-0">
-        <AppSidebar />
-        <div className="flex min-h-0 w-full flex-1 flex-col p-1">
-          <Outlet />
-        </div>
-      </SidebarProvider>
-      <TanStackRouterDevtools />
+      <main className="w-full h-full bg-background">
+        <SidebarProvider className="h-svh min-h-0">
+          <AppSidebar />
+          <div className="flex min-h-0 w-full flex-1 flex-col p-1">
+            <Outlet />
+          </div>
+        </SidebarProvider>
+      </main>
     </TooltipProvider>
   );
 }
