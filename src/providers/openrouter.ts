@@ -1,7 +1,7 @@
 import { OpenRouter } from "@openrouter/sdk";
 import { env } from "@/env";
 import { Message } from "@/chat";
-import type { ToolSchema } from "@/types";
+import type { ToolDefinition, ToolSchema } from "@/types";
 
 const openrouter = new OpenRouter({
   apiKey: env.OPENROUTER_API_KEY,
@@ -18,10 +18,10 @@ export interface ChatCompletionRequest {
   toolChoice?: "auto" | "none" | "required";
 }
 
-export function parseTools(tools: ToolSchema[]) {
+export function parseTools(tools: ToolDefinition[]) {
   return tools.map((tool) => ({
     type: "function" as const,
-    function: tool,
+    function: tool.schema,
   }));
 }
 

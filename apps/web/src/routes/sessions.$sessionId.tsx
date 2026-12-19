@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { ArrowLeftIcon, SquareIcon, WrenchIcon } from "lucide-react";
+import { WrenchIcon } from "lucide-react";
 import { cn } from "cn";
 import { PromptInput } from "@/components/prompt-input";
 import { MarkdownText } from "@/components/assistant-ui/markdown-text";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
-import { Button } from "@/components/ui/button";
 import { Message, MessageContent } from "@/components/ui/message";
 import { Spinner } from "@/components/ui/spinner";
 import {
@@ -34,6 +33,8 @@ import {
 import { clearSession } from "@/lib/session-stream";
 import type { Content, ConversationMessage } from "@/types";
 import { SidebarTrigger } from "@/components/ui/sidebar";
+import { summarizeTerminalCommand } from "@/lib/tools/terminal";
+import { toolPreview } from "@/lib/tools/tool-preview";
 
 export const Route = createFileRoute("/sessions/$sessionId")({
   component: SessionPage,
@@ -176,9 +177,9 @@ function ItemView({
   if (item.role === "user") {
     return (
       <Message align="end">
-        <MessageContent >
-          <Bubble align="end" >
-            <BubbleContent className="whitespace-pre-wrap! rounded-2xl! text-sm! bg-surface-muted! text-foreground!" >
+        <MessageContent>
+          <Bubble align="end">
+            <BubbleContent className="whitespace-pre-wrap! rounded-2xl! text-sm! bg-surface-muted! text-foreground!">
               {text}
             </BubbleContent>
           </Bubble>
@@ -211,12 +212,12 @@ function ToolTrace({ item }: { item: ConversationMessage }) {
     () => formatToolArgs(item.toolArgs ?? ""),
     [item.toolArgs],
   );
-  const preview = args.replace(/\s+/g, " ").slice(0, 48);
   const status = item.toolStatus ?? "done";
+  const preview = toolPreview(item.toolName ?? "", args);
   const result = toolResultText(item.toolName, item.content);
 
   return (
-    <Trace className="-my-1">
+    <Trace>
       <TraceCollapsible>
         <TraceCollapsibleTrigger>
           <TraceLine

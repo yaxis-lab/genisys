@@ -27,6 +27,11 @@ export interface ToolSchema {
   parameters: ToolParameters;
 }
 
+export interface ToolDefinition {
+  icon: string;
+  schema: ToolSchema;
+}
+
 export type ToolResult = {
   success: boolean;
   data: any;

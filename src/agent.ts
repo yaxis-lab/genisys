@@ -25,10 +25,11 @@ const handlers: Record<
   patch_file: patchFile,
   search_files: searchFiles,
 };
+const toolIcons = new Map(tools.map((tool) => [tool.schema.name, tool.icon]));
 
 export type AgentEvent =
   | { type: "text"; text: string }
-  | { type: "tool_call"; id: string; name: string; args: string }
+  | { type: "tool_call"; id: string; name: string; args: string; icon?: string }
   | { type: "tool_result"; id: string; name: string; content?: ToolResult }
   | {
       type: "usage";
@@ -127,6 +128,7 @@ export async function* streamAgent(
         id: call.id,
         name: call.name,
         args: call.arguments,
+        icon: toolIcons.get(call.name),
       };
 
       const result = await invoke(call.name, call.arguments, context);

@@ -275,6 +275,7 @@ export async function conversation(c: Context, body: ConversationBodySchema) {
             conversationId: toolConversationId,
             sessionId: body.sessionId,
             toolCallId: event.id,
+            toolIcon: event.icon,
             toolName: event.name,
             toolArgs: event.args,
             toolStatus: "running",
