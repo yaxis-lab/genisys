@@ -36,6 +36,7 @@ export interface ConversationMessage {
   role: string;
   content: Content;
   toolCallId: string | null;
+  toolIcon: string | null;
   toolName: string | null;
   toolArgs: string | null;
   toolStatus: string | null;

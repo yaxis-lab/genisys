@@ -46,9 +46,9 @@ export interface ReadFileOptions {
 
 export function summarizeReadFile(
   options: ReadFileOptions,
-  live = false,
+  status: string = "running",
 ): string {
-  return `${live ? "Reading" : "Read"} ${readTarget(options.path, options.offset, options.limit)}`;
+  return `${status === "running" ? "Reading" : "Read"} ${readTarget(options.path, options.offset, options.limit)}`;
 }
 
 export interface WriteFileOptions {
@@ -59,9 +59,9 @@ export interface WriteFileOptions {
 
 export function summarizeWriteFile(
   options: WriteFileOptions,
-  live = false,
+  status: string = "running",
 ): string {
-  return `${live ? "Editing" : "Edited"} ${basename(options.path)}`;
+  return `${status === "running" ? "Editing" : "Edited"} ${basename(options.path)}`;
 }
 
 export interface PatchOptions {
@@ -73,16 +73,14 @@ export interface PatchOptions {
 
 export function summarizePatchFile(
   options: PatchOptions,
-  live = false,
+  status: string = "running",
 ): string {
-  return `${live ? "Editing" : "Edited"} ${basename(options.path)}`;
+  return `${status === "running" ? "Editing" : "Edited"} ${basename(options.path)}`;
 }
 
 export function summarizeSearchFiles(
   options: SearchFilesOptions,
-  live = false,
+  status: string = "running",
 ): string {
-  return `${live ? "Searching" : "Searched"} ${searchTarget(options)}`;
+  return `${status === "running" ? "Searching" : "Searched"} ${searchTarget(options)}`;
 }
-
-

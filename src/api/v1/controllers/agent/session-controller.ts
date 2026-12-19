@@ -150,6 +150,7 @@ export async function getConversation(
         role: row.role,
         content: row.content,
         toolCallId: row.toolCallId,
+        toolIcon: row.toolIcon,
         toolName: row.toolName,
         toolArgs: row.toolArgs,
         toolStatus: row.toolStatus,

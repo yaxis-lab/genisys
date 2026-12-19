@@ -16,6 +16,9 @@ function hostnameOf(value: string) {
   }
 }
 
-export function summarizeScrape(options: ScrapeOptions, live = false): string {
-  return `${live ? "Scraping" : "Scraped"} ${compact(hostnameOf(options.url))}`;
+export function summarizeScrape(
+  options: ScrapeOptions,
+  status: string = "running",
+): string {
+  return `${status === "running" ? "Scraping" : "Scraped"} ${compact(hostnameOf(options.url))}`;
 }

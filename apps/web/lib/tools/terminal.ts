@@ -204,6 +204,15 @@ export interface TerminalOptions {
   workdir?: string | null;
 }
 
-export function summarizeTerminalCommand(options: TerminalOptions): string {
-  return summarizeCommand(options.command);
+export function summarizeTerminalCommand(
+  options: TerminalOptions,
+  status: string = "running",
+): string {
+  const summary = summarizeCommand(options.command);
+
+  if (!summary) {
+    return "";
+  }
+
+  return `${status === "running" ? "Running" : "Ran"} ${summary}`;
 }

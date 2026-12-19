@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { WrenchIcon } from "lucide-react";
 import { cn } from "cn";
 import { PromptInput } from "@/components/prompt-input";
@@ -33,8 +33,8 @@ import {
 import { clearSession } from "@/lib/session-stream";
 import type { Content, ConversationMessage } from "@/types";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import { summarizeTerminalCommand } from "@/lib/tools/terminal";
 import { toolPreview } from "@/lib/tools/tool-preview";
+import { getToolIcon } from "@/lib/tools";
 
 export const Route = createFileRoute("/sessions/$sessionId")({
   component: SessionPage,
@@ -42,12 +42,7 @@ export const Route = createFileRoute("/sessions/$sessionId")({
 
 function SessionPage() {
   const { sessionId } = Route.useParams();
-  const {
-    session,
-    isLoading: isSessionLoading,
-    isValidating: isSessionValidating,
-    refresh: sessionRefresh,
-  } = useSession({ sessionId });
+  const { session } = useSession({ sessionId });
   const { messages, hasMore, loadMore, isLoading, isValidating, refresh } =
     useInfiniteConversation({
       sessionId,
@@ -57,9 +52,7 @@ function SessionPage() {
     status,
     error,
     startedAt,
-    stop,
   } = useSessionStream(sessionId);
-  const navigate = useNavigate();
   const wasStreaming = useRef(false);
   const viewportRef = useRef<HTMLDivElement>(null);
   const fetchingOlder = useRef(false);
@@ -213,8 +206,9 @@ function ToolTrace({ item }: { item: ConversationMessage }) {
     [item.toolArgs],
   );
   const status = item.toolStatus ?? "done";
-  const preview = toolPreview(item.toolName ?? "", args);
+  const preview = toolPreview(item.toolName ?? "", args, status);
   const result = toolResultText(item.toolName, item.content);
+  const Icon = getToolIcon(item.toolIcon);
 
   return (
     <Trace>
@@ -230,7 +224,7 @@ function ToolTrace({ item }: { item: ConversationMessage }) {
             }
           >
             <TraceIcon>
-              <WrenchIcon />
+              <Icon />
             </TraceIcon>
             <TraceTitle>{item.toolName ?? "tool"}</TraceTitle>
             <TraceDescription className="min-w-0 shrink truncate font-mono text-xs">

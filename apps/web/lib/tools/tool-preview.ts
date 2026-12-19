@@ -38,7 +38,7 @@ export function toolPreview(
   toolName: string,
   toolArgs: string,
   status: string = "running",
-) {
+): string {
   const args = parseToolArgs(toolArgs);
 
   if (!args) {
@@ -55,7 +55,7 @@ export function toolPreview(
         typeof args.workdir === "string" && args.workdir !== ""
           ? args.workdir
           : null;
-      return summarizeTerminalCommand({ command, workdir });
+      return summarizeTerminalCommand({ command, workdir }, status);
     }
 
     case "read_file": {
@@ -78,7 +78,7 @@ export function toolPreview(
           ? args.max_bytes
           : undefined;
 
-      return summarizeReadFile({ path, offset, limit, max_bytes });
+      return summarizeReadFile({ path, offset, limit, max_bytes }, status);
     }
 
     case "write_file": {
@@ -96,7 +96,7 @@ export function toolPreview(
       const mode: "overwrite" | "append" =
         args.mode === "append" ? "append" : "overwrite";
 
-      return summarizeWriteFile({ path, content, mode });
+      return summarizeWriteFile({ path, content, mode }, status);
     }
 
     case "patch_file": {
@@ -114,14 +114,17 @@ export function toolPreview(
 
       const replace_all = args.replace_all === true;
 
-      return summarizePatchFile({ path, old_string, new_string, replace_all });
+      return summarizePatchFile(
+        { path, old_string, new_string, replace_all },
+        status,
+      );
     }
 
     case "search_files": {
       const glob = typeof args.glob === "string" ? args.glob : undefined;
       const query = typeof args.query === "string" ? args.query : undefined;
 
-      return summarizeSearchFiles({ glob, query });
+      return summarizeSearchFiles({ glob, query }, status);
     }
 
     case "scrape": {
@@ -131,10 +134,10 @@ export function toolPreview(
         return defaultPreview(toolArgs);
       }
 
-      return summarizeScrape({ url: url.trim() });
+      return summarizeScrape({ url: url.trim() }, status);
     }
 
     default:
-      defaultPreview(toolArgs);
+      return defaultPreview(toolArgs);
   }
 }
