@@ -213,3 +213,7 @@
     @apply text-lg
   }
 }
+
+[data-slot="message-scroller-content"]>.tool-trace+.tool-trace {
+  margin-top: -1.25rem;
+}

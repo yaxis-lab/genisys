@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { WrenchIcon } from "lucide-react";
 import { cn } from "cn";
 import { PromptInput } from "@/components/prompt-input";
 import { MarkdownText } from "@/components/assistant-ui/markdown-text";
@@ -113,7 +112,7 @@ function SessionPage() {
               ref={viewportRef}
               onScroll={onViewportScroll}
             >
-              <MessageScrollerContent className="mx-auto w-full max-w-3xl p-6">
+              <MessageScrollerContent className="mx-auto w-full max-w-3xl p-6 gap-6">
                 {isLoading && items.length > 0 ? (
                   <div className="flex justify-center py-2">
                     <Spinner className="text-muted-foreground size-4" />
@@ -126,7 +125,13 @@ function SessionPage() {
                   </p>
                 ) : (
                   items.map((item, index) => (
-                    <MessageScrollerItem key={item.id} messageId={item.id}>
+                    <MessageScrollerItem
+                      key={item.id}
+                      messageId={item.id}
+                      className={cn(
+                        item.role === "tool" && "tool-trace",
+                      )}
+                    >
                       <ItemView
                         item={item}
                         streaming={
