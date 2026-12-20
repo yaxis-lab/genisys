@@ -1,11 +1,9 @@
 import { useEffect, useMemo, useRef } from "react";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { ArrowLeftIcon, SquareIcon, WrenchIcon } from "lucide-react";
+import { createFileRoute } from "@tanstack/react-router";
 import { cn } from "cn";
 import { PromptInput } from "@/components/prompt-input";
 import { MarkdownText } from "@/components/assistant-ui/markdown-text";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
-import { Button } from "@/components/ui/button";
 import { Message, MessageContent } from "@/components/ui/message";
 import { Spinner } from "@/components/ui/spinner";
 import {
@@ -26,9 +24,16 @@ import {
   TraceLine,
   TraceTitle,
 } from "@/components/ui/trace";
-import { useInfiniteConversation, useSessionStream } from "@/hooks/use-session";
+import {
+  useInfiniteConversation,
+  useSession,
+  useSessionStream,
+} from "@/hooks/use-session";
 import { clearSession } from "@/lib/session-stream";
-import type { ConversationMessage } from "@/types";
+import type { Content, ConversationMessage } from "@/types";
+import { SidebarTrigger } from "@/components/ui/sidebar";
+import { toolPreview } from "@/lib/tools/tool-preview";
+import { getToolIcon } from "@/lib/tools";
 
 export const Route = createFileRoute("/sessions/$sessionId")({
   component: SessionPage,
@@ -36,6 +41,7 @@ export const Route = createFileRoute("/sessions/$sessionId")({
 
 function SessionPage() {
   const { sessionId } = Route.useParams();
+  const { session } = useSession({ sessionId });
   const { messages, hasMore, loadMore, isLoading, isValidating, refresh } =
     useInfiniteConversation({
       sessionId,
@@ -45,9 +51,7 @@ function SessionPage() {
     status,
     error,
     startedAt,
-    stop,
   } = useSessionStream(sessionId);
-  const navigate = useNavigate();
   const wasStreaming = useRef(false);
   const viewportRef = useRef<HTMLDivElement>(null);
   const fetchingOlder = useRef(false);
@@ -92,30 +96,13 @@ function SessionPage() {
   }, [messages, liveItems, startedAt]);
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <header className="flex items-center gap-2 border-b px-3 py-2">
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Back to home"
-          onClick={() => void navigate({ to: "/" })}
-        >
-          <ArrowLeftIcon />
-        </Button>
-        <span className="text-sm text-muted-foreground">
-          {sessionId.slice(0, 8)}
+    <div className="flex h-full min-h-0 flex-col bg-background text-foreground">
+      <header className="flex items-center gap-2 border-b border-white/8 bg-surface-canvas px-3 py-2 backdrop-blur-md">
+        <SidebarTrigger className="text-muted-foreground cursor-pointer" />
+        <span className="h-4 w-px shrink-0 bg-white/8" />
+        <span className="truncate text-[13px] font-semibold tracking-tight text-foreground max-w-xs text-ellipsis">
+          {session?.name}
         </span>
-        {status === "streaming" ? (
-          <Button
-            variant="outline"
-            size="sm"
-            className="ml-auto"
-            onClick={stop}
-          >
-            <SquareIcon />
-            Stop
-          </Button>
-        ) : null}
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col">
@@ -125,7 +112,7 @@ function SessionPage() {
               ref={viewportRef}
               onScroll={onViewportScroll}
             >
-              <MessageScrollerContent className="mx-auto w-full max-w-3xl p-6">
+              <MessageScrollerContent className="mx-auto w-full max-w-3xl p-6 gap-6">
                 {isLoading && items.length > 0 ? (
                   <div className="flex justify-center py-2">
                     <Spinner className="text-muted-foreground size-4" />
@@ -138,7 +125,13 @@ function SessionPage() {
                   </p>
                 ) : (
                   items.map((item, index) => (
-                    <MessageScrollerItem key={item.id} messageId={item.id}>
+                    <MessageScrollerItem
+                      key={item.id}
+                      messageId={item.id}
+                      className={cn(
+                        item.role === "tool" && "tool-trace",
+                      )}
+                    >
                       <ItemView
                         item={item}
                         streaming={
@@ -177,14 +170,14 @@ function ItemView({
     return <ToolTrace item={item} />;
   }
 
-  const text = item.content.data ?? "";
+  const text = messageText(item.content);
 
   if (item.role === "user") {
     return (
       <Message align="end">
         <MessageContent>
           <Bubble align="end">
-            <BubbleContent className="whitespace-pre-wrap">
+            <BubbleContent className="whitespace-pre-wrap! rounded-2xl! text-sm! bg-surface-muted! text-foreground!">
               {text}
             </BubbleContent>
           </Bubble>
@@ -217,12 +210,13 @@ function ToolTrace({ item }: { item: ConversationMessage }) {
     () => formatToolArgs(item.toolArgs ?? ""),
     [item.toolArgs],
   );
-  const preview = args.replace(/\s+/g, " ").slice(0, 48);
   const status = item.toolStatus ?? "done";
-  const result = item.content.data;
+  const preview = toolPreview(item.toolName ?? "", args, status);
+  const result = toolResultText(item.toolName, item.content);
+  const Icon = getToolIcon(item.toolIcon);
 
   return (
-    <Trace className="-my-1" >
+    <Trace>
       <TraceCollapsible>
         <TraceCollapsibleTrigger>
           <TraceLine
@@ -235,7 +229,7 @@ function ToolTrace({ item }: { item: ConversationMessage }) {
             }
           >
             <TraceIcon>
-              <WrenchIcon />
+              <Icon />
             </TraceIcon>
             <TraceTitle>{item.toolName ?? "tool"}</TraceTitle>
             <TraceDescription className="min-w-0 shrink truncate font-mono text-xs">
@@ -251,7 +245,7 @@ function ToolTrace({ item }: { item: ConversationMessage }) {
   );
 }
 
-function OutputBlock({ label, value }: { label: string; value: string }) {
+function OutputBlock({ label, value }: { label: string; value: unknown }) {
   const ref = useRef<HTMLPreElement>(null);
 
   return (
@@ -263,13 +257,160 @@ function OutputBlock({ label, value }: { label: string; value: string }) {
         ref={ref}
         className={cn(
           "bg-muted/50 rounded-md px-4 py-3 scroll-py-3 font-mono text-xs wrap-break-word whitespace-pre-wrap",
-          "max-h-24 overflow-y-auto",
+          "max-h-80 overflow-y-auto",
         )}
       >
-        {value}
+        {asText(value)}
       </pre>
     </div>
   );
+}
+
+function messageText(content: Content) {
+  if (typeof content.data !== "string") {
+    return asText(content.data);
+  }
+
+  let text = content.data;
+
+  for (let pass = 0; pass < 3; pass += 1) {
+    const next = parseWrapper(text);
+
+    if (next === null) {
+      break;
+    }
+
+    text = next;
+  }
+
+  return text;
+}
+
+function parseWrapper(text: string) {
+  const trimmed = text.trim();
+
+  if (!trimmed.startsWith("{")) {
+    return null;
+  }
+
+  try {
+    const parsed = JSON.parse(trimmed) as { success?: unknown; data?: unknown };
+
+    if (
+      parsed === null ||
+      typeof parsed !== "object" ||
+      !("success" in parsed) ||
+      !("data" in parsed)
+    ) {
+      return null;
+    }
+
+    return typeof parsed.data === "string" ? parsed.data : asText(parsed.data);
+  } catch {
+    return null;
+  }
+}
+
+function toolResultText(name: string | null, content: Content) {
+  if (content.error) {
+    return content.error;
+  }
+
+  const payload = unwrap(content.data);
+
+  if (typeof payload === "string") {
+    return payload;
+  }
+
+  if (!payload || typeof payload !== "object") {
+    return asText(payload);
+  }
+
+  const data = payload as Record<string, unknown>;
+
+  switch (name) {
+    case "read_file":
+      if (typeof data.content === "string") {
+        return data.clipped_line
+          ? `${data.content}\n[line clipped]`
+          : data.content;
+      }
+      break;
+    case "write_file":
+      if (typeof data.path === "string") {
+        return data.created
+          ? `${data.path} (created)`
+          : data.changed === false
+            ? `${data.path} (unchanged)`
+            : `${data.path} (updated)`;
+      }
+      break;
+    case "patch_file":
+      if (typeof data.path === "string") {
+        const count =
+          typeof data.replacements === "number" ? data.replacements : 1;
+
+        return `${data.path} (${count} replacement${count === 1 ? "" : "s"})`;
+      }
+      break;
+    case "search_files": {
+      if (Array.isArray(data.matches)) {
+        return data.matches
+          .map((match) => {
+            const item = match as {
+              path?: string;
+              line?: number;
+              text?: string;
+            };
+
+            return `${item.path ?? ""}:${item.line ?? 0}: ${item.text ?? ""}`;
+          })
+          .join("\n");
+      }
+
+      if (Array.isArray(data.files)) {
+        return data.files.join("\n");
+      }
+      break;
+    }
+  }
+
+  return asText(payload);
+}
+
+function unwrap(value: unknown) {
+  if (
+    value !== null &&
+    typeof value === "object" &&
+    "success" in value &&
+    "data" in value
+  ) {
+    const wrapper = value as {
+      success?: boolean;
+      data?: unknown;
+      error?: string | null;
+    };
+
+    return wrapper.error ?? wrapper.data ?? null;
+  }
+
+  return value;
+}
+
+function asText(value: unknown) {
+  if (typeof value === "string") {
+    return value;
+  }
+
+  if (value === null || value === undefined) {
+    return "";
+  }
+
+  try {
+    return JSON.stringify(value, null, 2);
+  } catch {
+    return String(value);
+  }
 }
 
 function formatToolArgs(args: string) {

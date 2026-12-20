@@ -4,13 +4,17 @@ import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 export type CursorValue = string | number | Date;
 export type Cursor = Record<string, CursorValue>;
 
+export interface Pagination {
+  limit: number;
+  page: number;
+  totalCount: number;
+  totalPages: number;
+  hasMore: boolean;
+}
+
 export interface Page<T> {
   data: T[];
-  pagination: {
-    limit: number;
-    hasMore: boolean;
-    nextCursor: string | null;
-  };
+  pagination: Pagination;
 }
 
 const CURSOR_VERSION = 1;
@@ -68,17 +72,22 @@ export function keysetBefore(columns: AnySQLiteColumn[], cursor: CursorValue[]):
   )!;
 }
 
-export function toPage<T>(rows: T[], limit: number, cursorOf: (row: T) => Cursor): Page<T> {
-  const hasMore = rows.length > limit;
-  const data = hasMore ? rows.slice(0, limit) : rows;
-  const last = data.at(-1);
+export function toPage<T>(
+  rows: T[],
+  limit: number,
+  page: number,
+  totalCount: number,
+): Page<T> {
+  const totalPages = Math.max(1, Math.ceil(totalCount / limit));
 
   return {
-    data,
+    data: rows,
     pagination: {
       limit,
-      hasMore,
-      nextCursor: hasMore && last ? encodeCursor(cursorOf(last)) : null,
+      page,
+      totalCount,
+      totalPages,
+      hasMore: page < totalPages,
     },
   };
 }

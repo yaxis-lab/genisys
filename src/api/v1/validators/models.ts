@@ -11,7 +11,7 @@ export const providerIdSchema = z.object({
 });
 export type ProviderIdSchema = z.infer<typeof providerIdSchema>;
 
-export const listModelsQuerySchema = paginationQuerySchema("name", "id").extend({
+export const listModelsQuerySchema = paginationQuerySchema().extend({
   search: z
     .string({ error: "search must be text" })
     .trim()

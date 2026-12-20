@@ -18,7 +18,7 @@ export const cursorSchema = (...keys: string[]) =>
       },
     );
 
-export const paginationQuerySchema = (...cursorKeys: string[]) =>
+export const paginationQuerySchema = () =>
   z.object({
     limit: z.coerce
       .number({ error: "limit must be an integer between 1 and 100" })
@@ -26,5 +26,9 @@ export const paginationQuerySchema = (...cursorKeys: string[]) =>
       .min(1, { error: "limit must be at least 1" })
       .max(100, { error: "limit must be at most 100" })
       .default(20),
-    cursor: cursorSchema(...cursorKeys).optional(),
+    page: z.coerce
+      .number({ error: "page must be a whole number" })
+      .int({ error: "page must be a whole number" })
+      .min(1, { error: "page must be at least 1" })
+      .default(1),
   });

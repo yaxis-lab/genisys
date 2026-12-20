@@ -1,0 +1,1 @@
+ALTER TABLE `conversation_table` ADD `tool_icon` text DEFAULT 'WrenchIcon';

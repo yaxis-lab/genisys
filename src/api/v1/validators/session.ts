@@ -21,10 +21,11 @@ export const conversationBodySchema = z.object({
 });
 export type ConversationBodySchema = z.infer<typeof conversationBodySchema>;
 
-export const listSessionConversationSchema = paginationQuerySchema(
-  "createdAt",
-  "id",
-);
+export const listSessionConversationSchema = paginationQuerySchema();
 export type ListSessionConversationSchema = z.infer<
   typeof listSessionConversationSchema
 >;
+
+export const listSessionsSchema = paginationQuerySchema();
+export type ListSessionsSchema = z.infer<typeof listSessionsSchema>;
+

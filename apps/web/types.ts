@@ -8,13 +8,24 @@ export interface ModelRecord {
 
 export interface PageInfo {
   limit: number;
+  page: number;
+  totalCount: number;
+  totalPages: number;
   hasMore: boolean;
-  nextCursor: string | null;
+}
+
+export interface Session {
+  id: string;
+  name: string;
+  archived: boolean;
+  pinned: boolean;
+  createdAt: number;
+  updatedAt: number;
 }
 
 export type Content = {
   success: boolean;
-  data: string | null;
+  data: unknown;
   error: string | null;
 };
 
@@ -25,6 +36,7 @@ export interface ConversationMessage {
   role: string;
   content: Content;
   toolCallId: string | null;
+  toolIcon: string | null;
   toolName: string | null;
   toolArgs: string | null;
   toolStatus: string | null;

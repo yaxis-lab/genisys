@@ -6,6 +6,30 @@
 @theme inline {
   --font-heading: var(--font-sans);
   --font-sans: 'Geist Variable', sans-serif;
+
+  --color-genisys-50: var(--genisys-50);
+  --color-genisys-100: var(--genisys-100);
+  --color-genisys-200: var(--genisys-200);
+  --color-genisys-300: var(--genisys-300);
+  --color-genisys-400: var(--genisys-400);
+  --color-genisys-500: var(--genisys-500);
+  --color-genisys-600: var(--genisys-600);
+  --color-genisys-700: var(--genisys-700);
+  --color-genisys-800: var(--genisys-800);
+  --color-genisys-900: var(--genisys-900);
+  --color-genisys-950: var(--genisys-950);
+
+  --color-surface-rail: var(--surface-rail);
+  --color-surface-canvas: var(--surface-canvas);
+  --color-surface-card: var(--surface-card);
+  --color-surface-hover: var(--surface-hover);
+  --color-surface-popover: var(--surface-popover);
+  --color-surface-muted: var(--surface-muted);
+  --color-surface-secondary: var(--surface-secondary);
+  --color-surface-subtle: var(--surface-subtle);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink: var(--ink);
+
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -48,6 +72,31 @@
 
 :root {
   --radius: 0.625rem;
+
+  --genisys-50: #FFF2EB;
+  --genisys-100: #FFD6BF;
+  --genisys-200: #FFB38A;
+  --genisys-300: #FF8547;
+  --genisys-400: #FF7530;
+  --genisys-500: #F55600;
+  --genisys-600: #BD4200;
+  --genisys-700: #7A2D06;
+  --genisys-800: #4A200B;
+  --genisys-900: #2A1910;
+  --genisys-950: #1F0D05;
+
+  --surface-rail: #F6F6F8;
+  --surface-canvas: #FCFCFD;
+  --surface-card: #FFFFFF;
+  --surface-hover: #ECECF0;
+  --surface-popover: #F3F3F5;
+  --surface-muted: #E6E6EA;
+  --surface-secondary: #DDDDE2;
+  --ink-subtle: #64646D;
+
+  --ink-muted: #27272A;
+  --ink: #0F0F12;
+
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -84,6 +133,31 @@
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
+
+    --genisys-50: #FFF5EE;
+    --genisys-100: #FFE6D6;
+    --genisys-200: #FFC7A8;
+    --genisys-300: #FFA06E;
+    --genisys-400: #FF7530;
+    --genisys-500: #F55600;
+    --genisys-600: #D64800;
+    --genisys-700: #B83E00;
+    --genisys-800: #8F3100;
+    --genisys-900: #662400;
+    --genisys-950: #3D1400;
+
+    --surface-rail: #0B0B0D;
+    --surface-canvas: #0F0F11;
+    --surface-card: #141417;
+    --surface-hover: #18181C;
+    --surface-popover: #1A1A1E;
+    --surface-muted: #1C1C21;
+    --surface-secondary: #202025;
+    --surface-subtle: #42424A;
+
+    --ink-muted: #8E8E98;
+    --ink: #F4F4F6;
+
     --background: oklch(0.145 0 0);
     --foreground: oklch(0.985 0 0);
     --card: oklch(0.205 0 0);
@@ -138,4 +212,8 @@
   h4 {
     @apply text-lg
   }
+}
+
+[data-slot="message-scroller-content"]>.tool-trace+.tool-trace {
+  margin-top: -1.25rem;
 }

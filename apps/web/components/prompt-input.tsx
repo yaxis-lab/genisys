@@ -138,7 +138,7 @@ export function PromptInput() {
           tabIndex={-1}
           onChange={onAttach}
         />
-        <InputGroup>
+        <InputGroup className="rounded-2xl! border! border-white/14! shadow-xl! backdrop-blur-md! transition-shadow! focus-within:ring-2! focus-within:ring-genisys-500/45! bg-surface-card/90! has-disabled:[&:not(:has([popover]_:disabled))]:opacity-100!" >
           {files.length > 0 && (
             <InputGroupAddon align="block-start" className="flex-wrap">
               {files.map((file) => (
@@ -168,14 +168,14 @@ export function PromptInput() {
           <InputGroupTextarea
             value={text}
             onChange={(event) => setText(event.target.value)}
-            placeholder="Ask the agent to change your code..."
+            placeholder="Ask a follow-up, paste experimental data, or invoke a scientific skill..."
             onKeyDown={(event) => {
               if (event.key === "Enter" && !event.shiftKey) {
                 event.preventDefault();
                 formRef.current?.requestSubmit();
               }
             }}
-            className="p-3"
+            className="p-3 bg-transparent! text-foreground! outline-none!"
           />
           <InputGroupAddon align="block-end">
             <InputGroupButton
@@ -268,7 +268,7 @@ export function PromptInput() {
               type="submit"
               size="icon-sm"
               variant="default"
-              className="rounded-full"
+              className="rounded-full bg-genisys-500 text-surface-rail"
               disabled={!canSend}
               aria-label="Send"
             >

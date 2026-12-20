@@ -2,11 +2,17 @@ import { streamChatCompletion, parseTools } from "@/providers/openrouter";
 import { Message } from "@/chat";
 import { scrape } from "@/tools/web";
 import { terminal } from "@/tools/terminal";
-import { patchFile, readFile, searchFiles, writeFile } from "@/tools/file-system";
+import {
+  patchFile,
+  readFile,
+  searchFiles,
+  writeFile,
+} from "@/tools/file-system";
 import { tools } from "@/tools";
 import { env } from "@/env";
 import type { ToolResult } from "@/types";
 import type { ToolContext } from "@/tools/session";
+import { withSystemPrompt } from "@/utils/prompt";
 
 const handlers: Record<
   string,
@@ -19,10 +25,11 @@ const handlers: Record<
   patch_file: patchFile,
   search_files: searchFiles,
 };
+const toolIcons = new Map(tools.map((tool) => [tool.schema.name, tool.icon]));
 
 export type AgentEvent =
   | { type: "text"; text: string }
-  | { type: "tool_call"; id: string; name: string; args: string }
+  | { type: "tool_call"; id: string; name: string; args: string; icon?: string }
   | { type: "tool_result"; id: string; name: string; content?: ToolResult }
   | {
       type: "usage";
@@ -38,13 +45,14 @@ export async function* streamAgent(
 ): AsyncGenerator<AgentEvent> {
   let totalToolCalls = 0;
   const maxToolCalls = env.MAX_TOOL_CALLS;
+  const conversation = withSystemPrompt(messages);
 
   while (true) {
     if (totalToolCalls > maxToolCalls) return;
 
     const stream = await streamChatCompletion({
       model: "nvidia/nemotron-3.5-super-vl:free",
-      messages,
+      messages: conversation,
       tools: parseTools(tools),
     });
 
@@ -101,7 +109,7 @@ export async function* streamAgent(
 
     totalToolCalls = totalToolCalls + requestedTools.length;
 
-    messages.push(
+    conversation.push(
       new Message({
         role: "assistant",
         content: text,
@@ -120,12 +128,13 @@ export async function* streamAgent(
         id: call.id,
         name: call.name,
         args: call.arguments,
+        icon: toolIcons.get(call.name),
       };
 
       const result = await invoke(call.name, call.arguments, context);
       const content = JSON.stringify(result);
 
-      messages.push(
+      conversation.push(
         new Message({
           role: "tool",
           content,

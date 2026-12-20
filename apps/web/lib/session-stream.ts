@@ -212,7 +212,7 @@ function withText(item: ConversationMessage, text: string): ConversationMessage 
     ...item,
     content: {
       ...item.content,
-      data: (item.content.data ?? "") + text,
+      data: (typeof item.content.data === "string" ? item.content.data : "") + text,
     },
   };
 }
