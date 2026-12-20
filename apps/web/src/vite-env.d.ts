@@ -8,3 +8,11 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
+
+interface Window {
+  genisys?: {
+    apiBaseUrl: string;
+    apiToken: string;
+    platform: string;
+  };
+}

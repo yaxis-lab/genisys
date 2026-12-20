@@ -97,7 +97,7 @@ function SessionPage() {
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-background text-foreground">
-      <header className="flex items-center gap-2 border-b border-white/8 bg-surface-canvas px-3 py-2 backdrop-blur-md">
+      <header className="flex items-center h-12 gap-2 border-b border-white/8 bg-surface-canvas px-3 py-2 backdrop-blur-md">
         <SidebarTrigger className="text-muted-foreground cursor-pointer" />
         <span className="h-4 w-px shrink-0 bg-white/8" />
         <span className="truncate text-[13px] font-semibold tracking-tight text-foreground max-w-xs text-ellipsis">
@@ -128,9 +128,7 @@ function SessionPage() {
                     <MessageScrollerItem
                       key={item.id}
                       messageId={item.id}
-                      className={cn(
-                        item.role === "tool" && "tool-trace",
-                      )}
+                      className={cn(item.role === "tool" && "tool-trace")}
                     >
                       <ItemView
                         item={item}
@@ -194,7 +192,7 @@ function ItemView({
             {text ? (
               <MarkdownText text={text} streaming={streaming} />
             ) : streaming ? (
-              <span className="text-muted-foreground">Thinking…</span>
+              <span className="text-muted-foreground">Thinking...</span>
             ) : item.content.error ? (
               <p className="text-destructive text-sm">{item.content.error}</p>
             ) : null}

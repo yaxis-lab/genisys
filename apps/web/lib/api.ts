@@ -1,5 +1,6 @@
-const baseUrl = import.meta.env.VITE_API_BASE_URL ?? "";
-const token = import.meta.env.VITE_API_TOKEN ?? "";
+const runtime = typeof window === "undefined" ? undefined : window.genisys;
+const baseUrl = runtime?.apiBaseUrl ?? import.meta.env.VITE_API_BASE_URL ?? "";
+const token = runtime?.apiToken ?? import.meta.env.VITE_API_TOKEN ?? "";
 
 export class ApiError extends Error {
   readonly status: number;

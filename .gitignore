@@ -36,3 +36,8 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 .runtime
 
 *.sqlite
+
+# electron
+apps/web/out
+apps/web/release
+apps/web/resources/api

@@ -18,7 +18,7 @@ app.use(
   }),
 );
 
-app.use("*", async (c, next) => {
+app.use("/api/*", async (c, next) => {
   if (c.req.path === "/health") return next();
   if (!tokensMatch(c.req.header("x-api-token") ?? "")) {
     return c.json(
