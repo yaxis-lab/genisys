@@ -38,6 +38,6 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 *.sqlite
 
 # electron
-apps/web/out
-apps/web/release
-apps/web/resources/api
+apps/desktop/out
+apps/desktop/release
+apps/desktop/resources/api

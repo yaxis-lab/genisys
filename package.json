@@ -4,16 +4,16 @@
   "scripts": {
     "dev": "bun scripts/dev.ts",
     "dev:api": "bun --watch src/index.ts",
-    "dev:web": "bun --cwd apps/web dev",
+    "dev:web": "bun --cwd apps/desktop dev",
     "start": "bun src/index.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
-    "api:compile": "bun build --compile src/index.ts --outfile apps/web/resources/api/genisys-api",
-    "desktop:dev": "cd apps/web && bun run desktop:dev",
-    "desktop:build": "cd apps/web && bun run desktop:build",
-    "desktop:pack": "bun run api:compile && cd apps/web && bun run desktop:pack",
-    "desktop:dist": "bun run api:compile && cd apps/web && bun run desktop:dist"
+    "api:compile": "bun build --compile src/index.ts --outfile apps/desktop/resources/api/genisys-api",
+    "desktop:dev": "cd apps/desktop && bun run desktop:dev",
+    "desktop:build": "cd apps/desktop && bun run desktop:build",
+    "desktop:pack": "bun run api:compile && cd apps/desktop && bun run desktop:pack",
+    "desktop:dist": "bun run api:compile && cd apps/desktop && bun run desktop:dist"
   },
   "workspaces": [
     "apps/*",
