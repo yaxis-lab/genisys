@@ -55,7 +55,7 @@ function update(
 
 type ToolFields = Pick<
   ConversationMessage,
-  "toolCallId" | "toolName" | "toolArgs" | "toolStatus"
+  "toolCallId" | "toolIcon" | "toolName" | "toolArgs" | "toolStatus"
 >;
 
 function createMessage(
@@ -71,6 +71,7 @@ function createMessage(
     role,
     content,
     toolCallId: tool.toolCallId ?? null,
+    toolIcon: tool.toolIcon ?? null,
     toolName: tool.toolName ?? null,
     toolArgs: tool.toolArgs ?? null,
     toolStatus: tool.toolStatus ?? null,

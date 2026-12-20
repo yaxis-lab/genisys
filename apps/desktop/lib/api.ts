@@ -1,5 +1,29 @@
-const baseUrl = import.meta.env.VITE_API_BASE_URL ?? "";
-const token = import.meta.env.VITE_API_TOKEN ?? "";
+interface Runtime {
+  apiBaseUrl: string;
+  apiToken: string;
+  platform: string;
+}
+
+let pending: Promise<Runtime | null> | null = null;
+
+function runtime() {
+  if (typeof window === "undefined" || !window.genisys) {
+    return Promise.resolve(null);
+  }
+
+  pending ??= window.genisys.runtime().catch(() => null);
+
+  return pending;
+}
+
+async function endpoint() {
+  const resolved = await runtime();
+
+  return {
+    baseUrl: resolved?.apiBaseUrl ?? import.meta.env.VITE_API_BASE_URL ?? "",
+    token: resolved?.apiToken ?? import.meta.env.VITE_API_TOKEN ?? "",
+  };
+}
 
 export class ApiError extends Error {
   readonly status: number;
@@ -32,6 +56,7 @@ function errorMessage(body: unknown, status: number): string {
 }
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const { baseUrl, token } = await endpoint();
   const response = await fetch(`${baseUrl}${path}`, {
     ...init,
     headers: {
@@ -58,6 +83,7 @@ export async function apiResponse(
   path: string,
   init: RequestInit = {},
 ): Promise<Response> {
+  const { baseUrl, token } = await endpoint();
   const response = await fetch(`${baseUrl}${path}`, {
     ...init,
     headers: {
@@ -79,4 +105,3 @@ export async function apiResponse(
   );
 }
 
-export const apiBaseUrl = baseUrl;

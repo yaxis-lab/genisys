@@ -1,0 +1,28 @@
+appId: com.defaultlayer.genisys
+productName: Genisys
+directories:
+  output: release
+files:
+  - out/**
+  - package.json
+  - "!node_modules/**"
+asar: false
+npmRebuild: false
+extraResources:
+  - from: resources/api
+    to: api
+  - from: ../../src/db/migrations
+    to: migrations
+mac:
+  category: public.app-category.developer-tools
+  target:
+    - dmg
+    - zip
+win:
+  target:
+    - nsis
+linux:
+  category: Development
+  target:
+    - AppImage
+    - deb

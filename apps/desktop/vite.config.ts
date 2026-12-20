@@ -4,6 +4,7 @@ import react from "@vitejs/plugin-react";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import { defineConfig } from "vite";
 
+const webPort = Number(process.env.DEV_WEB_PORT ?? 5173);
 const apiPort = process.env.DEV_API_PORT ?? "8000";
 const apiToken = process.env.API_TOKEN ?? "";
 
@@ -23,7 +24,7 @@ export default defineConfig({
     },
   },
   server: {
-    port: 5173,
+    port: webPort,
     strictPort: true,
     proxy: {
       "/api": {
