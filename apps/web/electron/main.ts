@@ -3,12 +3,13 @@ import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { app, BrowserWindow, dialog, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
 
 const READY = /API_READY port=(\d+)/;
 const here = fileURLToPath(new URL(".", import.meta.url));
 
 let api: ChildProcess | null = null;
+let runtime: { apiBaseUrl: string; apiToken: string } | null = null;
 
 function projectRoot() {
   return join(app.getAppPath(), "..", "..");
@@ -122,7 +123,7 @@ function stopApi() {
   api = null;
 }
 
-async function createWindow(baseUrl: string, token: string) {
+async function createWindow(baseUrl: string) {
   const devUrl = process.env.ELECTRON_RENDERER_URL;
 
   const window = new BrowserWindow({
@@ -135,7 +136,6 @@ async function createWindow(baseUrl: string, token: string) {
     titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
     webPreferences: {
       preload: join(here, "../preload/index.mjs"),
-      additionalArguments: [`--api-url=${baseUrl}`, `--api-token=${token}`],
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: false,
@@ -166,10 +166,18 @@ async function createWindow(baseUrl: string, token: string) {
 app.whenReady().then(async () => {
   const token = randomBytes(24).toString("hex");
 
+  ipcMain.handle("genisys:runtime", () => ({
+    apiBaseUrl: runtime?.apiBaseUrl ?? "",
+    apiToken: runtime?.apiToken ?? "",
+    platform: process.platform,
+  }));
+
   try {
     const baseUrl = await startApi(token);
 
-    await createWindow(baseUrl, token);
+    runtime = { apiBaseUrl: baseUrl, apiToken: token };
+
+    await createWindow(baseUrl);
   } catch (error) {
     dialog.showErrorBox(
       "Genisys could not start",
@@ -182,11 +190,8 @@ app.whenReady().then(async () => {
 });
 
 app.on("activate", () => {
-  if (BrowserWindow.getAllWindows().length === 0) {
-    void createWindow(
-      process.env.GENISYS_API_URL ?? "http://127.0.0.1:0",
-      process.env.GENISYS_API_TOKEN ?? "",
-    );
+  if (BrowserWindow.getAllWindows().length === 0 && runtime) {
+    void createWindow(runtime.apiBaseUrl);
   }
 });
 

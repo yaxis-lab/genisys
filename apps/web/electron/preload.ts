@@ -1,14 +1,11 @@
-import { contextBridge } from "electron";
+import { contextBridge, ipcRenderer } from "electron";
 
-function argument(name: string) {
-  const prefix = `--${name}=`;
-  const found = process.argv.find((value) => value.startsWith(prefix));
-
-  return found ? found.slice(prefix.length) : "";
+interface Runtime {
+  apiBaseUrl: string;
+  apiToken: string;
+  platform: string;
 }
 
 contextBridge.exposeInMainWorld("genisys", {
-  apiBaseUrl: argument("api-url"),
-  apiToken: argument("api-token"),
-  platform: process.platform,
+  runtime: (): Promise<Runtime> => ipcRenderer.invoke("genisys:runtime"),
 });

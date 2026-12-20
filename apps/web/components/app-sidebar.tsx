@@ -34,7 +34,7 @@ export default function AppSidebar({
 
   return (
     <Sidebar collapsible="icon" {...props} className="border-none">
-      <div className="w-full h-dvh overflow-y-auto border-r border-white/8 bg-surface-card">
+      <div className="w-full h-dvh overflow-y-auto border-r border-white/8 bg-surface-card pt-10">
         <SidebarHeader>
           <SidebarMenu>
             <SidebarMenuItem>

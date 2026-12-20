@@ -5,6 +5,7 @@ import react from "@vitejs/plugin-react";
 import { defineConfig, externalizeDepsPlugin } from "electron-vite";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
+const webPort = Number(process.env.DEV_WEB_PORT ?? 5173);
 
 export default defineConfig({
   main: {
@@ -30,6 +31,7 @@ export default defineConfig({
   renderer: {
     root,
     base: "/",
+    server: { port: webPort, strictPort: true },
     resolve: { alias: { "@": root } },
     plugins: [
       tailwindcss(),

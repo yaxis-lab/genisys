@@ -11,8 +11,10 @@ interface ImportMeta {
 
 interface Window {
   genisys?: {
-    apiBaseUrl: string;
-    apiToken: string;
-    platform: string;
+    runtime: () => Promise<{
+      apiBaseUrl: string;
+      apiToken: string;
+      platform: string;
+    }>;
   };
 }
