@@ -214,6 +214,6 @@
   }
 }
 
-[data-slot="message-scroller-content"]>.tool-trace+.tool-trace {
+[data-slot="message-scroller-content"]>:is(.tool-trace, .reasoning-trace)+:is(.tool-trace, .reasoning-trace) {
   margin-top: -1.25rem;
 }

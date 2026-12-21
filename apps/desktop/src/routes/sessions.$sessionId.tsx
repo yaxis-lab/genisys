@@ -140,7 +140,10 @@ function SessionPage() {
                     <MessageScrollerItem
                       key={item.id}
                       messageId={item.id}
-                      className={cn(item.role === "tool" && "tool-trace")}
+                      className={cn(
+                        item.role === "tool" && "tool-trace",
+                        item.role === "reasoning" && "reasoning-trace",
+                      )}
                     >
                       <ItemView
                         item={item}
@@ -181,7 +184,7 @@ function ItemView({
   }
 
   if (item.role === "reasoning") {
-    return <ReasoningTrace item={item} streaming={streaming} />;
+    return <ReasoningTrace text={messageText(item.content)} streaming={streaming} />;
   }
 
   const text = messageText(item.content);
@@ -205,6 +208,11 @@ function ItemView({
       <MessageContent>
         <Bubble variant="ghost" className="w-full">
           <BubbleContent className="w-full max-w-full px-0 py-0">
+            {item.reasoningContent ? (
+              <div className="mb-3">
+                <ReasoningTrace text={item.reasoningContent} />
+              </div>
+            ) : null}
             {text ? (
               <MarkdownText text={text} streaming={streaming} />
             ) : streaming ? (
@@ -260,13 +268,12 @@ function ToolTrace({ item }: { item: ConversationMessage }) {
 }
 
 function ReasoningTrace({
-  item,
-  streaming,
+  text,
+  streaming = false,
 }: {
-  item: ConversationMessage;
-  streaming: boolean;
+  text: string;
+  streaming?: boolean;
 }) {
-  const text = messageText(item.content);
   const tail = (text.trimEnd().split("\n").at(-1) ?? "")
     .replace(/\s+/g, " ")
     .slice(0, 110);

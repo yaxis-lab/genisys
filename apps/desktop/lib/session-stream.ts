@@ -75,6 +75,7 @@ function createMessage(
     toolName: tool.toolName ?? null,
     toolArgs: tool.toolArgs ?? null,
     toolStatus: tool.toolStatus ?? null,
+    reasoningContent: null,
     createdAt: Date.now(),
   };
 }

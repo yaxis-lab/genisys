@@ -40,5 +40,6 @@ export interface ConversationMessage {
   toolName: string | null;
   toolArgs: string | null;
   toolStatus: string | null;
+  reasoningContent?: string | null;
   createdAt: number;
 }

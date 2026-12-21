@@ -188,6 +188,7 @@ export async function getConversation(
         toolName: row.toolName,
         toolArgs: row.toolArgs,
         toolStatus: row.toolStatus,
+        reasoningContent: row.reasoningContent,
         promptTokens: row.promptTokens,
         completionTokens: row.completionTokens,
         totalTokens: row.totalTokens,
