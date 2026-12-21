@@ -1,0 +1,1 @@
+ALTER TABLE `conversation_table` ADD `reasoning_content` text;

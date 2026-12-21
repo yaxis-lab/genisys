@@ -29,6 +29,7 @@ const toolIcons = new Map(tools.map((tool) => [tool.schema.name, tool.icon]));
 
 export type AgentEvent =
   | { type: "text"; text: string }
+  | { type: "reasoning"; text: string }
   | { type: "tool_call"; id: string; name: string; args: string; icon?: string }
   | { type: "tool_result"; id: string; name: string; content?: ToolResult }
   | {
@@ -56,6 +57,7 @@ export async function* streamAgent(
         model: "nvidia/nemotron-3.5-super-vl:free",
         messages: conversation,
         tools: parseTools(tools),
+        reasoning: true,
       },
       signal,
     );
@@ -74,6 +76,10 @@ export async function* streamAgent(
       if (delta?.content) {
         text += delta.content;
         yield { type: "text", text: delta.content };
+      }
+
+      if (delta?.reasoning) {
+        yield { type: "reasoning", text: delta.reasoning };
       }
 
       if (delta?.toolCalls) {

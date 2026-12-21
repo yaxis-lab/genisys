@@ -247,7 +247,6 @@ export async function conversation(c: Context, body: ConversationBodySchema) {
     );
   }
 
-  let response = "";
   const conversation = await db
     .select()
     .from(conversationTable)
@@ -296,6 +295,9 @@ export async function conversation(c: Context, body: ConversationBodySchema) {
   return streamSSE(c, async (stream) => {
     let tick = Date.now();
     const nextCreatedAt = () => new Date(tick++);
+    let response = "";
+    let reasoning = "";
+
     const toolRows = new Map<
       string,
       { conversationId: string; name: string; args: string }
@@ -319,6 +321,10 @@ export async function conversation(c: Context, body: ConversationBodySchema) {
 
           if (event.type === "text") {
             response += event.text;
+          }
+
+          if (event.type === "reasoning") {
+            reasoning += event.text;
           }
 
           if (event.type === "tool_call") {
@@ -389,19 +395,18 @@ export async function conversation(c: Context, body: ConversationBodySchema) {
       }
 
       if (controller.signal.aborted) {
-        if (response.trim() !== "") {
-          await db.insert(conversationTable).values({
-            role: "assistant",
-            conversationId: randomUUID(),
-            sessionId: body.sessionId,
-            content: {
-              success: true,
-              data: response,
-              error: null,
-            },
-            createdAt: nextCreatedAt(),
-          });
-        }
+        await db.insert(conversationTable).values({
+          role: "assistant",
+          conversationId: randomUUID(),
+          sessionId: body.sessionId,
+          content: {
+            success: true,
+            data: response,
+            error: null,
+          },
+          reasoningContent: reasoning,
+          createdAt: nextCreatedAt(),
+        });
 
         await db
           .update(conversationTable)
@@ -435,6 +440,7 @@ export async function conversation(c: Context, body: ConversationBodySchema) {
             data: response,
             error: null,
           },
+          reasoningContent: reasoning,
           promptTokens: usageByRequest.size > 0 ? usage.promptTokens : null,
           completionTokens:
             usageByRequest.size > 0 ? usage.completionTokens : null,

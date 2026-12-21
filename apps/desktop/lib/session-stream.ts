@@ -60,7 +60,7 @@ type ToolFields = Pick<
 
 function createMessage(
   sessionId: string,
-  role: "user" | "assistant" | "tool",
+  role: "user" | "assistant" | "tool" | "reasoning",
   content: Content,
   tool: Partial<ToolFields> = {},
 ): ConversationMessage {
@@ -259,8 +259,41 @@ function applyEvent(sessionId: string, event: string, payload: unknown) {
     return;
   }
 
+  if (event === "reasoning") {
+    const text = (payload as { text?: string }).text ?? "";
+    if (!text) return;
+
+    update(sessionId, (state) => {
+      const items = [...state.items];
+      const last = items.at(-1);
+
+      if (last && last.role === "reasoning") {
+        items[items.length - 1] = withText(last, text);
+      } else {
+        items.push(
+          withText(
+            createMessage(sessionId, "reasoning", {
+              success: true,
+              data: "",
+              error: null,
+            }),
+            text,
+          ),
+        );
+      }
+
+      return { ...state, items };
+    });
+    return;
+  }
+
   if (event === "tool_call") {
-    const call = payload as { id: string; name: string; args: string };
+    const call = payload as {
+      id: string;
+      name: string;
+      args: string;
+      icon?: string;
+    };
 
     update(sessionId, (state) => ({
       ...state,
@@ -272,6 +305,7 @@ function applyEvent(sessionId: string, event: string, payload: unknown) {
           { success: true, data: null, error: null },
           {
             toolCallId: call.id,
+            toolIcon: call.icon ?? null,
             toolName: call.name,
             toolArgs: call.args,
             toolStatus: "running",
