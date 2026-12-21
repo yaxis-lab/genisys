@@ -46,6 +46,7 @@ export const conversationTable = t.sqliteTable(
     conversationId: t.text("conversation_id").notNull().unique(),
     role: t.text("role").notNull(),
     content: t.text("content", { mode: "json" }).notNull().$type<Content>(),
+    reasoningContent: t.text("reasoning_content"),
     toolCallId: t.text("tool_call_id"),
     toolIcon: t.text("tool_icon").default("WrenchIcon"),
     toolName: t.text("tool_name"),

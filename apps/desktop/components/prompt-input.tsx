@@ -5,9 +5,11 @@ import {
   ChevronDownIcon,
   FileTextIcon,
   PlusIcon,
+  SquareIcon,
   XIcon,
 } from "lucide-react";
-import { startSessionStream } from "@/lib/session-stream";
+import { startSessionStream, stopSession } from "@/lib/session-stream";
+import { useSessionStream } from "@/hooks/use-session";
 import { useGetModels } from "@/hooks/providers";
 import {
   Attachment,
@@ -57,6 +59,8 @@ export function PromptInput() {
   const [effort, setEffort] = React.useState(efforts[1].id);
   const formRef = React.useRef<HTMLFormElement>(null);
   const inputRef = React.useRef<HTMLInputElement>(null);
+  const { status } = useSessionStream(sessionId ?? "");
+  const running = status === "streaming";
   const currentModel = models.find((item) => item.id === model);
   const currentEffort =
     efforts.find((item) => item.id === effort) ?? efforts[1];
@@ -92,7 +96,7 @@ export function PromptInput() {
 
   function onSubmit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!canSend) {
+    if (!canSend || running) {
       return;
     }
 
@@ -264,16 +268,31 @@ export function PromptInput() {
                 </DropdownMenuGroup>
               </DropdownMenuContent>
             </DropdownMenu>
-            <InputGroupButton
-              type="submit"
-              size="icon-sm"
-              variant="default"
-              className="rounded-full bg-genisys-500 text-surface-rail"
-              disabled={!canSend}
-              aria-label="Send"
-            >
-              <ArrowUpIcon />
-            </InputGroupButton>
+            {running ? (
+              <InputGroupButton
+                type="button"
+                size="icon-sm"
+                variant="default"
+                className="rounded-full bg-genisys-500 text-surface-rail"
+                onClick={() => {
+                  if (sessionId) void stopSession(sessionId);
+                }}
+                aria-label="Stop"
+              >
+                <SquareIcon className="size-3.5 fill-current" />
+              </InputGroupButton>
+            ) : (
+              <InputGroupButton
+                type="submit"
+                size="icon-sm"
+                variant="default"
+                className="rounded-full bg-genisys-500 text-surface-rail"
+                disabled={!canSend}
+                aria-label="Send"
+              >
+                <ArrowUpIcon />
+              </InputGroupButton>
+            )}
           </InputGroupAddon>
         </InputGroup>
       </form>

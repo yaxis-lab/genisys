@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 
 const root = join(import.meta.dir, "..");
-const webRoot = join(root, "apps", "web");
+const webRoot = join(root, "apps", "desktop");
 const token = randomBytes(24).toString("hex");
 
 function freePort(): number {

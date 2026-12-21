@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { cn } from "cn";
 import { PromptInput } from "@/components/prompt-input";
 import { MarkdownText } from "@/components/assistant-ui/markdown-text";
@@ -30,10 +30,13 @@ import {
   useSessionStream,
 } from "@/hooks/use-session";
 import { clearSession } from "@/lib/session-stream";
+import type { ApiError } from "@/lib/api";
 import type { Content, ConversationMessage } from "@/types";
 import { SidebarTrigger } from "@/components/ui/sidebar";
+import { BrainIcon } from "lucide-react";
 import { toolPreview } from "@/lib/tools/tool-preview";
-import { getToolIcon } from "@/lib/tools";
+import { getToolIcon, toolResultText } from "@/lib/tools";
+import { asText } from "@/utils/content";
 
 export const Route = createFileRoute("/sessions/$sessionId")({
   component: SessionPage,
@@ -41,7 +44,8 @@ export const Route = createFileRoute("/sessions/$sessionId")({
 
 function SessionPage() {
   const { sessionId } = Route.useParams();
-  const { session } = useSession({ sessionId });
+  const navigate = useNavigate();
+  const { session, error: sessionError } = useSession({ sessionId });
   const { messages, hasMore, loadMore, isLoading, isValidating, refresh } =
     useInfiniteConversation({
       sessionId,
@@ -57,6 +61,14 @@ function SessionPage() {
   const fetchingOlder = useRef(false);
 
   const pending = isLoading || isValidating;
+
+  useEffect(() => {
+    const code = (sessionError as ApiError | null)?.status;
+
+    if ((code === 400 || code === 404) && startedAt === null) {
+      void navigate({ to: "/", replace: true });
+    }
+  }, [sessionError, startedAt, navigate]);
 
   useEffect(() => {
     if (!pending) fetchingOlder.current = false;
@@ -97,10 +109,10 @@ function SessionPage() {
 
   return (
     <div className="relative flex h-full min-h-0 flex-col bg-background text-foreground">
-      <header className="flex items-center h-12 gap-2 border-b border-white/8 bg-surface-canvas px-3 py-2 backdrop-blur-md">
+      <header className="relative z-10 flex h-12 shrink-0 items-center gap-2 bg-[linear-gradient(to_bottom,var(--surface-canvas)_0%,color-mix(in_oklch,var(--surface-canvas)_45%,transparent)_55%,transparent_100%)] px-3">
         <SidebarTrigger className="text-muted-foreground cursor-pointer" />
-        <span className="h-4 w-px shrink-0 bg-white/8" />
-        <span className="truncate text-[13px] font-semibold tracking-tight text-foreground max-w-xs text-ellipsis">
+        <span className="h-4 w-px shrink-0 bg-foreground/10" />
+        <span className="max-w-xs truncate text-[13px] font-semibold tracking-tight text-foreground/90 text-ellipsis">
           {session?.name}
         </span>
       </header>
@@ -168,6 +180,10 @@ function ItemView({
     return <ToolTrace item={item} />;
   }
 
+  if (item.role === "reasoning") {
+    return <ReasoningTrace item={item} streaming={streaming} />;
+  }
+
   const text = messageText(item.content);
 
   if (item.role === "user") {
@@ -211,7 +227,7 @@ function ToolTrace({ item }: { item: ConversationMessage }) {
   const status = item.toolStatus ?? "done";
   const preview = toolPreview(item.toolName ?? "", args, status);
   const result = toolResultText(item.toolName, item.content);
-  const Icon = getToolIcon(item.toolIcon);
+  const Icon = getToolIcon(item.toolIcon, item.toolName);
 
   return (
     <Trace>
@@ -237,6 +253,40 @@ function ToolTrace({ item }: { item: ConversationMessage }) {
         </TraceCollapsibleTrigger>
         <TraceCollapsibleContent className="space-y-2 py-1">
           {result ? <OutputBlock label="Result" value={result} /> : null}
+        </TraceCollapsibleContent>
+      </TraceCollapsible>
+    </Trace>
+  );
+}
+
+function ReasoningTrace({
+  item,
+  streaming,
+}: {
+  item: ConversationMessage;
+  streaming: boolean;
+}) {
+  const text = messageText(item.content);
+  const tail = (text.trimEnd().split("\n").at(-1) ?? "")
+    .replace(/\s+/g, " ")
+    .slice(0, 110);
+
+  return (
+    <Trace>
+      <TraceCollapsible>
+        <TraceCollapsibleTrigger>
+          <TraceLine status={streaming ? "running" : undefined}>
+            <TraceIcon>
+              <BrainIcon />
+            </TraceIcon>
+            <TraceTitle className="shrink-0">Thinking</TraceTitle>
+            <TraceDescription className="min-w-0 max-w-[46ch] truncate font-mono text-xs">
+              {tail}
+            </TraceDescription>
+          </TraceLine>
+        </TraceCollapsibleTrigger>
+        <TraceCollapsibleContent className="max-h-64 overflow-y-auto text-xs whitespace-pre-wrap">
+          {text}
         </TraceCollapsibleContent>
       </TraceCollapsible>
     </Trace>
@@ -306,108 +356,6 @@ function parseWrapper(text: string) {
     return typeof parsed.data === "string" ? parsed.data : asText(parsed.data);
   } catch {
     return null;
-  }
-}
-
-function toolResultText(name: string | null, content: Content) {
-  if (content.error) {
-    return content.error;
-  }
-
-  const payload = unwrap(content.data);
-
-  if (typeof payload === "string") {
-    return payload;
-  }
-
-  if (!payload || typeof payload !== "object") {
-    return asText(payload);
-  }
-
-  const data = payload as Record<string, unknown>;
-
-  switch (name) {
-    case "read_file":
-      if (typeof data.content === "string") {
-        return data.clipped_line
-          ? `${data.content}\n[line clipped]`
-          : data.content;
-      }
-      break;
-    case "write_file":
-      if (typeof data.path === "string") {
-        return data.created
-          ? `${data.path} (created)`
-          : data.changed === false
-            ? `${data.path} (unchanged)`
-            : `${data.path} (updated)`;
-      }
-      break;
-    case "patch_file":
-      if (typeof data.path === "string") {
-        const count =
-          typeof data.replacements === "number" ? data.replacements : 1;
-
-        return `${data.path} (${count} replacement${count === 1 ? "" : "s"})`;
-      }
-      break;
-    case "search_files": {
-      if (Array.isArray(data.matches)) {
-        return data.matches
-          .map((match) => {
-            const item = match as {
-              path?: string;
-              line?: number;
-              text?: string;
-            };
-
-            return `${item.path ?? ""}:${item.line ?? 0}: ${item.text ?? ""}`;
-          })
-          .join("\n");
-      }
-
-      if (Array.isArray(data.files)) {
-        return data.files.join("\n");
-      }
-      break;
-    }
-  }
-
-  return asText(payload);
-}
-
-function unwrap(value: unknown) {
-  if (
-    value !== null &&
-    typeof value === "object" &&
-    "success" in value &&
-    "data" in value
-  ) {
-    const wrapper = value as {
-      success?: boolean;
-      data?: unknown;
-      error?: string | null;
-    };
-
-    return wrapper.error ?? wrapper.data ?? null;
-  }
-
-  return value;
-}
-
-function asText(value: unknown) {
-  if (typeof value === "string") {
-    return value;
-  }
-
-  if (value === null || value === undefined) {
-    return "";
-  }
-
-  try {
-    return JSON.stringify(value, null, 2);
-  } catch {
-    return String(value);
   }
 }
 

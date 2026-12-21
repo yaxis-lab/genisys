@@ -1,5 +1,5 @@
-import { PromptInput } from "@/components/prompt-input";
 import { cn } from "cn";
+import { PromptInput } from "@/components/prompt-input";
 
 export function Welcome() {
   return (

@@ -15,6 +15,40 @@ import type {
 } from "@/api/v1/validators/session";
 import { toPage } from "@/api/v1/pagination";
 
+interface Run {
+  controller: AbortController;
+  done: Promise<void>;
+}
+
+const running = new Map<string, Run>();
+
+export async function stopConversation(c: Context, params: SessionIdSchema) {
+  const run = running.get(params.sessionId);
+
+  if (!run) {
+    return c.json({
+      success: true,
+      data: { stopped: false },
+      error: null,
+      message: "The session is not answering.",
+    });
+  }
+
+  run.controller.abort();
+
+  await Promise.race([
+    run.done,
+    new Promise((resolve) => setTimeout(resolve, 3000)),
+  ]);
+
+  return c.json({
+    success: true,
+    data: { stopped: true },
+    error: null,
+    message: "success",
+  });
+}
+
 export async function getSessions(c: Context, query: ListSessionsSchema) {
   try {
     const total = await db.select({ value: count() }).from(sessionTable);
@@ -213,7 +247,6 @@ export async function conversation(c: Context, body: ConversationBodySchema) {
     );
   }
 
-  let response = "";
   const conversation = await db
     .select()
     .from(conversationTable)
@@ -237,9 +270,34 @@ export async function conversation(c: Context, body: ConversationBodySchema) {
       return Number(a.timestamp ?? 0) - Number(b.timestamp ?? 0);
     });
 
+  if (running.has(body.sessionId)) {
+    return c.json(
+      {
+        success: false,
+        data: null,
+        error: "conflict",
+        message: "This session is already answering.",
+      },
+      409,
+    );
+  }
+
+  const controller = new AbortController();
+  const disconnect = () => controller.abort();
+  let finish: () => void = () => {};
+  const done = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+
+  running.set(body.sessionId, { controller, done });
+  c.req.raw.signal.addEventListener("abort", disconnect);
+
   return streamSSE(c, async (stream) => {
     let tick = Date.now();
     const nextCreatedAt = () => new Date(tick++);
+    let response = "";
+    let reasoning = "";
+
     const toolRows = new Map<
       string,
       { conversationId: string; name: string; args: string }
@@ -254,78 +312,116 @@ export async function conversation(c: Context, body: ConversationBodySchema) {
     >();
 
     try {
-      for await (const event of streamAgent(messages, {
-        sessionId: body.sessionId,
-      })) {
-        if (stream.aborted) break;
+      try {
+        for await (const event of streamAgent(messages, {
+          sessionId: body.sessionId,
+          signal: controller.signal,
+        })) {
+          if (stream.aborted || controller.signal.aborted) break;
 
-        if (event.type === "text") {
-          response += event.text;
-        }
-
-        if (event.type === "tool_call") {
-          const toolConversationId = randomUUID();
-          toolRows.set(event.id, {
-            conversationId: toolConversationId,
-            name: event.name,
-            args: event.args,
-          });
-
-          await db.insert(conversationTable).values({
-            role: "tool",
-            conversationId: toolConversationId,
-            sessionId: body.sessionId,
-            toolCallId: event.id,
-            toolIcon: event.icon,
-            toolName: event.name,
-            toolArgs: event.args,
-            toolStatus: "running",
-            content: {
-              success: true,
-              data: "",
-              error: null,
-            },
-            createdAt: nextCreatedAt(),
-          });
-        }
-
-        if (event.type === "tool_result") {
-          const row = toolRows.get(event.id);
-
-          if (row) {
-            await db
-              .update(conversationTable)
-              .set({
-                toolCallId: event.id,
-                toolName: row.name,
-                toolArgs: row.args,
-                toolStatus: "done",
-                content: {
-                  success: event.content?.success ?? false,
-                  data: event.content?.data,
-                  error: event.content?.error ?? "",
-                },
-                updatedAt: nextCreatedAt(),
-              })
-              .where(eq(conversationTable.conversationId, row.conversationId));
+          if (event.type === "text") {
+            response += event.text;
           }
-        }
 
-        if (event.type === "usage") {
-          usageByRequest.set(event.id, {
-            promptTokens: event.promptTokens,
-            completionTokens: event.completionTokens,
-            totalTokens: event.totalTokens,
+          if (event.type === "reasoning") {
+            reasoning += event.text;
+          }
+
+          if (event.type === "tool_call") {
+            const toolConversationId = randomUUID();
+            toolRows.set(event.id, {
+              conversationId: toolConversationId,
+              name: event.name,
+              args: event.args,
+            });
+
+            await db.insert(conversationTable).values({
+              role: "tool",
+              conversationId: toolConversationId,
+              sessionId: body.sessionId,
+              toolCallId: event.id,
+              toolIcon: event.icon,
+              toolName: event.name,
+              toolArgs: event.args,
+              toolStatus: "running",
+              content: {
+                success: true,
+                data: "",
+                error: null,
+              },
+              createdAt: nextCreatedAt(),
+            });
+          }
+
+          if (event.type === "tool_result") {
+            const row = toolRows.get(event.id);
+
+            if (row) {
+              await db
+                .update(conversationTable)
+                .set({
+                  toolCallId: event.id,
+                  toolName: row.name,
+                  toolArgs: row.args,
+                  toolStatus: "done",
+                  content: {
+                    success: event.content?.success ?? false,
+                    data: event.content?.data,
+                    error: event.content?.error ?? "",
+                  },
+                  updatedAt: nextCreatedAt(),
+                })
+                .where(
+                  eq(conversationTable.conversationId, row.conversationId),
+                );
+            }
+          }
+
+          if (event.type === "usage") {
+            usageByRequest.set(event.id, {
+              promptTokens: event.promptTokens,
+              completionTokens: event.completionTokens,
+              totalTokens: event.totalTokens,
+            });
+          }
+
+          await stream.writeSSE({
+            event: event.type,
+            data: JSON.stringify(event),
           });
         }
-
-        await stream.writeSSE({
-          event: event.type,
-          data: JSON.stringify(event),
-        });
+      } catch (error) {
+        if (!controller.signal.aborted) throw error;
       }
 
-      if (!stream.aborted) {
+      if (controller.signal.aborted) {
+        await db.insert(conversationTable).values({
+          role: "assistant",
+          conversationId: randomUUID(),
+          sessionId: body.sessionId,
+          content: {
+            success: true,
+            data: response,
+            error: null,
+          },
+          reasoningContent: reasoning,
+          createdAt: nextCreatedAt(),
+        });
+
+        await db
+          .update(conversationTable)
+          .set({ toolStatus: "stopped" })
+          .where(
+            and(
+              eq(conversationTable.sessionId, body.sessionId),
+              eq(conversationTable.toolStatus, "running"),
+            ),
+          );
+
+        if (!stream.aborted) {
+          await stream.writeSSE({ event: "stopped", data: "{}" });
+        }
+      } else if (!stream.aborted) {
         const usage = [...usageByRequest.values()].reduce(
           (total, item) => ({
             promptTokens: total.promptTokens + item.promptTokens,
@@ -344,6 +440,7 @@ export async function conversation(c: Context, body: ConversationBodySchema) {
             data: response,
             error: null,
           },
+          reasoningContent: reasoning,
           promptTokens: usageByRequest.size > 0 ? usage.promptTokens : null,
           completionTokens:
             usageByRequest.size > 0 ? usage.completionTokens : null,
@@ -370,15 +467,21 @@ export async function conversation(c: Context, body: ConversationBodySchema) {
         await stream.writeSSE({ event: "done", data: "{}" });
       }
     } catch (error) {
-      await stream.writeSSE({
-        event: "error",
-        data: JSON.stringify({
-          success: false,
-          data: null,
-          error: "internal_server_error",
-          message: "The agent stopped before it could finish this reply.",
-        }),
-      });
+      if (!controller.signal.aborted) {
+        await stream.writeSSE({
+          event: "error",
+          data: JSON.stringify({
+            success: false,
+            data: null,
+            error: "internal_server_error",
+            message: "The agent stopped before it could finish this reply.",
+          }),
+        });
+      }
+    } finally {
+      running.delete(body.sessionId);
+      c.req.raw.signal.removeEventListener("abort", disconnect);
+      finish();
     }
   });
 }

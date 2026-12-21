@@ -16,6 +16,7 @@ export interface ChatCompletionRequest {
   messages: Message[];
   tools?: Tool[];
   toolChoice?: "auto" | "none" | "required";
+  reasoning?: boolean;
 }
 
 export function parseTools(tools: ToolDefinition[]) {
@@ -25,18 +26,23 @@ export function parseTools(tools: ToolDefinition[]) {
   }));
 }
 
-export async function streamChatCompletion(request: ChatCompletionRequest) {
+export async function streamChatCompletion(
+  request: ChatCompletionRequest,
+  signal?: AbortSignal,
+) {
   const chatRequest = {
     model: request.model,
     messages: request.messages,
     tools: request.tools,
     toolChoice: request.toolChoice,
+    reasoning: request.reasoning ? { enabled: true } : undefined,
     stream: true,
   } as const;
 
-  const stream = await openrouter.chat.send({
-    chatRequest,
-  });
+  const stream = await openrouter.chat.send(
+    { chatRequest },
+    signal ? { signal } : undefined,
+  );
 
   return stream;
 }
