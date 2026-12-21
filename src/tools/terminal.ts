@@ -250,7 +250,7 @@ export async function terminal(
   }
 
   const env = { ...process.env, ...(state?.env ?? {}) };
-  const result = await run(command, cwd, env);
+  const result = await run(command, cwd, env, context?.signal);
 
   if (state) {
     if (result.cwd && !denyRoot(result.cwd) && !protectedPath(result.cwd)) {
@@ -386,6 +386,7 @@ async function run(
   command: string,
   cwd: string,
   env: NodeJS.ProcessEnv,
+  signal?: AbortSignal,
 ): Promise<RunResult> {
   const stateDir = await mkdtemp(join(tmpdir(), "yaxis-shell-"));
   const pwdFile = join(stateDir, "cwd");
@@ -400,7 +401,7 @@ async function run(
     "exit $__status",
   ].join("\n");
 
-  const result = await spawnShell(script, cwd, env);
+  const result = await spawnShell(script, cwd, env, signal);
 
   let nextCwd: string | null = null;
   let nextEnv: Record<string, string> | null = null;
@@ -437,6 +438,7 @@ function spawnShell(
   script: string,
   cwd: string,
   env: NodeJS.ProcessEnv,
+  signal?: AbortSignal,
 ) {
   return new Promise<Omit<RunResult, "cwd" | "env">>((done) => {
     const child = spawn("/bin/bash", ["-c", script], {
@@ -448,6 +450,14 @@ function spawnShell(
 
     let output = "";
     let timedOut = false;
+    let stopped = false;
+
+    const onAbort = () => {
+      stopped = true;
+      killTree(child.pid);
+    };
+
+    signal?.addEventListener("abort", onAbort, { once: true });
 
     const collect = (chunk: Buffer) => {
       if (output.length < MAX_BYTES * 2) {
@@ -468,11 +478,13 @@ function spawnShell(
       done({ output: String(error.message), exitCode: -1, timedOut: false });
     });
 
-    child.on("close", (code, signal) => {
+    child.on("close", (code, exitSignal) => {
       clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+
       done({
-        output,
-        exitCode: code ?? (signal ? 137 : -1),
+        output: stopped ? `${output}\n[stopped by the user]` : output,
+        exitCode: code ?? (exitSignal ? 137 : -1),
         timedOut,
       });
     });

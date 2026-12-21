@@ -25,7 +25,10 @@ export function parseTools(tools: ToolDefinition[]) {
   }));
 }
 
-export async function streamChatCompletion(request: ChatCompletionRequest) {
+export async function streamChatCompletion(
+  request: ChatCompletionRequest,
+  signal?: AbortSignal,
+) {
   const chatRequest = {
     model: request.model,
     messages: request.messages,
@@ -34,9 +37,10 @@ export async function streamChatCompletion(request: ChatCompletionRequest) {
     stream: true,
   } as const;
 
-  const stream = await openrouter.chat.send({
-    chatRequest,
-  });
+  const stream = await openrouter.chat.send(
+    { chatRequest },
+    signal ? { signal } : undefined,
+  );
 
   return stream;
 }

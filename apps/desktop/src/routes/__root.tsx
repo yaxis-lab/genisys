@@ -1,4 +1,5 @@
-import { Link, Outlet, createRootRoute } from "@tanstack/react-router";
+import { useEffect } from "react";
+import { Outlet, createRootRoute, useNavigate } from "@tanstack/react-router";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import AppSidebar from "@/components/app-sidebar";
@@ -19,15 +20,13 @@ function RootLayout() {
 }
 
 function NotFound() {
-  return (
-    <div className="p-8 flex flex-col gap-2">
-      <h2 className="text-lg font-semibold">Page not found</h2>
-      <p className="text-muted-foreground">Nothing lives at this address.</p>
-      <Link to="/" className="underline">
-        Go home
-      </Link>
-    </div>
-  );
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    void navigate({ to: "/", replace: true });
+  }, [navigate]);
+
+  return null;
 }
 
 export const Route = createRootRoute({

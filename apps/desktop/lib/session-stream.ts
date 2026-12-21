@@ -1,4 +1,4 @@
-import { apiResponse } from "@/lib/api";
+import { api, apiResponse } from "@/lib/api";
 import type { Content, ConversationMessage } from "@/types";
 
 export type StreamStatus = "idle" | "streaming" | "done" | "stopped" | "error";
@@ -79,8 +79,20 @@ function createMessage(
   };
 }
 
-export function stopSession(sessionId: string) {
-  controllers.get(sessionId)?.abort();
+export async function stopSession(sessionId: string) {
+  const controller = controllers.get(sessionId);
+
+  if (!controller) return;
+
+  try {
+    await api<{ success: boolean }>("/api/v1/sessions/conversation/stop", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sessionId }),
+    });
+  } catch {}
+
+  controller.abort();
   controllers.delete(sessionId);
 
   update(sessionId, (state) =>
@@ -285,6 +297,11 @@ function applyEvent(sessionId: string, event: string, payload: unknown) {
           : item,
       ),
     }));
+    return;
+  }
+
+  if (event === "stopped") {
+    update(sessionId, (state) => ({ ...state, status: "stopped" }));
     return;
   }
 

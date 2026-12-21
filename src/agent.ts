@@ -46,15 +46,19 @@ export async function* streamAgent(
   let totalToolCalls = 0;
   const maxToolCalls = env.MAX_TOOL_CALLS;
   const conversation = withSystemPrompt(messages);
+  const signal = context.signal;
 
   while (true) {
-    if (totalToolCalls > maxToolCalls) return;
+    if (signal?.aborted || totalToolCalls > maxToolCalls) return;
 
-    const stream = await streamChatCompletion({
-      model: "nvidia/nemotron-3.5-super-vl:free",
-      messages: conversation,
-      tools: parseTools(tools),
-    });
+    const stream = await streamChatCompletion(
+      {
+        model: "nvidia/nemotron-3.5-super-vl:free",
+        messages: conversation,
+        tools: parseTools(tools),
+      },
+      signal,
+    );
 
     let text = "";
     let toolCalls: Record<
@@ -63,6 +67,8 @@ export async function* streamAgent(
     > = {};
 
     for await (const chunk of stream) {
+      if (signal?.aborted) return;
+
       const delta = chunk.choices[0]?.delta;
 
       if (delta?.content) {
@@ -123,6 +129,8 @@ export async function* streamAgent(
     );
 
     for (const call of requestedTools) {
+      if (signal?.aborted) return;
+
       yield {
         type: "tool_call",
         id: call.id,

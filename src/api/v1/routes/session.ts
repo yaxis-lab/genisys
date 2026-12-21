@@ -5,6 +5,7 @@ import {
   getConversation,
   getSession,
   getSessions,
+  stopConversation,
 } from "@/api/v1/controllers/agent/session-controller";
 import {
   conversationBodySchema,
@@ -31,6 +32,11 @@ sessionRouter.post(
   "/conversation",
   zValidator("json", conversationBodySchema, validationHook),
   (c) => conversation(c, c.req.valid("json")),
+);
+sessionRouter.post(
+  "/conversation/stop",
+  zValidator("json", sessionIdSchema, validationHook),
+  (c) => stopConversation(c, c.req.valid("json")),
 );
 sessionRouter.get(
   "/:sessionId/conversation",

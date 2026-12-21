@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { cn } from "cn";
 import { PromptInput } from "@/components/prompt-input";
 import { MarkdownText } from "@/components/assistant-ui/markdown-text";
@@ -30,6 +30,7 @@ import {
   useSessionStream,
 } from "@/hooks/use-session";
 import { clearSession } from "@/lib/session-stream";
+import type { ApiError } from "@/lib/api";
 import type { Content, ConversationMessage } from "@/types";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { toolPreview } from "@/lib/tools/tool-preview";
@@ -41,7 +42,8 @@ export const Route = createFileRoute("/sessions/$sessionId")({
 
 function SessionPage() {
   const { sessionId } = Route.useParams();
-  const { session } = useSession({ sessionId });
+  const navigate = useNavigate();
+  const { session, error: sessionError } = useSession({ sessionId });
   const { messages, hasMore, loadMore, isLoading, isValidating, refresh } =
     useInfiniteConversation({
       sessionId,
@@ -57,6 +59,14 @@ function SessionPage() {
   const fetchingOlder = useRef(false);
 
   const pending = isLoading || isValidating;
+
+  useEffect(() => {
+    const code = (sessionError as ApiError | null)?.status;
+
+    if ((code === 400 || code === 404) && startedAt === null) {
+      void navigate({ to: "/", replace: true });
+    }
+  }, [sessionError, startedAt, navigate]);
 
   useEffect(() => {
     if (!pending) fetchingOlder.current = false;
@@ -97,10 +107,10 @@ function SessionPage() {
 
   return (
     <div className="relative flex h-full min-h-0 flex-col bg-background text-foreground">
-      <header className="flex items-center h-12 gap-2 border-b border-white/8 bg-surface-canvas px-3 py-2 backdrop-blur-md">
+      <header className="relative z-10 flex h-12 shrink-0 items-center gap-2 bg-[linear-gradient(to_bottom,var(--surface-canvas)_0%,color-mix(in_oklch,var(--surface-canvas)_45%,transparent)_55%,transparent_100%)] px-3">
         <SidebarTrigger className="text-muted-foreground cursor-pointer" />
-        <span className="h-4 w-px shrink-0 bg-white/8" />
-        <span className="truncate text-[13px] font-semibold tracking-tight text-foreground max-w-xs text-ellipsis">
+        <span className="h-4 w-px shrink-0 bg-foreground/10" />
+        <span className="max-w-xs truncate text-[13px] font-semibold tracking-tight text-foreground/90 text-ellipsis">
           {session?.name}
         </span>
       </header>

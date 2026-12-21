@@ -2,6 +2,7 @@ import { homedir } from "node:os";
 
 export interface ToolContext {
   sessionId: string;
+  signal?: AbortSignal;
 }
 
 export interface SessionState {
