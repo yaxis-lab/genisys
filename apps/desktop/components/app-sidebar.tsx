@@ -33,7 +33,13 @@ export default function AppSidebar({
   const canShowLess = pagination !== null && pagination.page > 1;
 
   return (
-    <Sidebar collapsible="icon" {...props} className="border-none">
+    <Sidebar
+      collapsible="offcanvas"
+      side="left"
+      variant="sidebar"
+      {...props}
+      className="border-none"
+    >
       <div className="w-full h-dvh overflow-y-auto border-r border-white/8 bg-surface-card pt-10">
         <SidebarHeader>
           <SidebarMenu>
