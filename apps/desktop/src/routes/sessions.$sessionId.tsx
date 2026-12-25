@@ -128,7 +128,7 @@ function SessionPage() {
   }, [messages, liveItems, startedAt]);
 
   return (
-    <div className="relative flex h-full min-h-0 flex-col bg-background text-foreground">
+    <main className="relative flex h-full min-h-0 flex-col bg-background text-foreground">
       <header className="relative z-10 flex h-12 shrink-0 items-center gap-2 px-3 border-b border-black/8">
         <SidebarTrigger className="text-muted-foreground cursor-pointer" />
         <span className="h-4 w-px shrink-0 bg-foreground/10" />
@@ -188,7 +188,7 @@ function SessionPage() {
       <div className="mx-auto w-full max-w-3xl">
         <PromptInput />
       </div>
-    </div>
+    </main>
   );
 }
 

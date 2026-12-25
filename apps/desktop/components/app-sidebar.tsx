@@ -11,6 +11,7 @@ import {
   SidebarGroup,
   SidebarGroupLabel,
   SidebarGroupContent,
+  SidebarFooter,
 } from "./ui/sidebar";
 import {
   Collapsible,
@@ -42,7 +43,7 @@ export default function AppSidebar({
       {...props}
       className="border-none"
     >
-      <div className="w-full h-dvh overflow-y-auto border-r border-black/8 bg-surface-popover pt-10">
+      <div className="w-full h-screen flex flex-col flex-1 overflow-y-auto border-r border-black/8 bg-surface-popover pt-10">
         <SidebarHeader className="border-b border-black/8">
           <SidebarMenu>
             <SidebarMenuItem>
@@ -57,7 +58,8 @@ export default function AppSidebar({
             </SidebarMenuItem>
           </SidebarMenu>
         </SidebarHeader>
-        <SidebarContent className="gap-0">
+
+        <SidebarContent className="gap-0 overflow-y-hidden">
           <SidebarMenu className="py-4 border-b border-black/8">
             <SidebarMenuItem className="px-2">
               <SidebarMenuButton
@@ -79,7 +81,7 @@ export default function AppSidebar({
               <SidebarGroupLabel className="group/label text-sm text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
                 <CollapsibleTrigger className="w-full flex h-8 shrink-0 items-center rounded-md text-xs font-medium text-sidebar-foreground/70 ring-sidebar-ring outline-hidden transition-[margin,opacity] duration-200 ease-linear group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0 focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0">
                   Sessions
-                  <ChevronRight className="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-90" />
+                  <ChevronRight className="ml-auto transition-transform group-data-open/collapsible:rotate-90" />
                 </CollapsibleTrigger>
               </SidebarGroupLabel>
               <CollapsibleContent>
@@ -96,6 +98,7 @@ export default function AppSidebar({
                               />
                             }
                             className={cn(
+                              "hover:bg-white",
                               sessionId === session.id && "bg-white!",
                             )}
                             isActive={sessionId === session.id}
@@ -139,6 +142,19 @@ export default function AppSidebar({
             </SidebarGroup>
           </Collapsible>
         </SidebarContent>
+
+        <SidebarFooter>
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                render={<Link to="/settings" />}
+                className={cn("hover:bg-white")}
+              >
+                <span className="w-full truncate text-left">{"Settings"}</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarFooter>
       </div>
     </Sidebar>
   );

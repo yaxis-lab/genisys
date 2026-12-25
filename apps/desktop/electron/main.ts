@@ -15,6 +15,12 @@ function projectRoot() {
   return join(app.getAppPath(), "..", "..");
 }
 
+function appIcon() {
+  return app.isPackaged
+    ? join(process.resourcesPath, "icon.png")
+    : join(here, "..", "..", "build", "icon.png");
+}
+
 function apiBinary() {
   const name = process.platform === "win32" ? "keppler-api.exe" : "keppler-api";
 
@@ -126,11 +132,14 @@ function stopApi() {
 async function createWindow(baseUrl: string) {
   const devUrl = process.env.ELECTRON_RENDERER_URL;
 
+  const icon = appIcon();
+
   const window = new BrowserWindow({
     width: 1280,
     height: 860,
     minWidth: 960,
     minHeight: 600,
+    icon: existsSync(icon) ? icon : undefined,
     show: false,
     backgroundColor: "#0a0a0a",
     titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
@@ -165,6 +174,11 @@ async function createWindow(baseUrl: string) {
 
 app.whenReady().then(async () => {
   const token = randomBytes(24).toString("hex");
+  const icon = appIcon();
+
+  if (process.platform === "darwin" && existsSync(icon)) {
+    app.dock?.setIcon(icon);
+  }
 
   ipcMain.handle("keppler:runtime", () => ({
     apiBaseUrl: runtime?.apiBaseUrl ?? "",

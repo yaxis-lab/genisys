@@ -9,6 +9,8 @@ files:
 asar: false
 npmRebuild: false
 extraResources:
+  - from: build/icon.png
+    to: icon.png
   - from: resources/api
     to: api
   - from: ../../src/db/migrations

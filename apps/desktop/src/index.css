@@ -99,6 +99,16 @@
   --surface-secondary: #DDDDE2;
   --ink-subtle: #64646D;
 
+  --form-surface: #FFFFFF;
+  --form-border: #D8D8DE;
+  --form-field: #F4F4F6;
+  --form-input: #26262B;
+  --form-label: #5B5B63;
+  --form-placeholder: #7A7A82;
+  --form-muted: #6B6B72;
+  --form-accent: #E3551F;
+  --form-on-accent: #110500;
+
   --ink-muted: #27272A;
   --ink: #0F0F12;
 
