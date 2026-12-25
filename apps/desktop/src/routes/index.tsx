@@ -9,7 +9,7 @@ export const Route = createFileRoute("/")({
 function HomePage() {
   return (
     <div className="relative flex flex-col h-full min-h-0 bg-background text-foreground">
-      <header className="flex items-center h-12 gap-2 border-b border-white/8 bg-surface-canvas px-3 py-2 backdrop-blur-md">
+      <header className="flex items-center h-12 shrink-0 gap-2 border-b border-black/8 px-3">
         <SidebarTrigger className="text-muted-foreground cursor-pointer" />
         <span className="h-4 w-px shrink-0 bg-white/8" />
       </header>

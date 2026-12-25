@@ -7,7 +7,7 @@ import AppSidebar from "@/components/app-sidebar";
 function RootLayout() {
   return (
     <TooltipProvider>
-      <main className="w-full h-full bg-background">
+      <main className="w-full h-full bg-surface-canvas font-sans">
         <SidebarProvider className="h-svh min-h-0">
           <AppSidebar />
           <div className="flex min-h-0 w-full flex-1 flex-col">

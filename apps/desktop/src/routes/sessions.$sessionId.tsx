@@ -109,7 +109,7 @@ function SessionPage() {
 
   return (
     <div className="relative flex h-full min-h-0 flex-col bg-background text-foreground">
-      <header className="relative z-10 flex h-12 shrink-0 items-center gap-2 bg-[linear-gradient(to_bottom,var(--surface-canvas)_0%,color-mix(in_oklch,var(--surface-canvas)_45%,transparent)_55%,transparent_100%)] px-3">
+      <header className="relative z-10 flex h-12 shrink-0 items-center gap-2 px-3 border-b border-black/8">
         <SidebarTrigger className="text-muted-foreground cursor-pointer" />
         <span className="h-4 w-px shrink-0 bg-foreground/10" />
         <span className="max-w-xs truncate text-[13px] font-semibold tracking-tight text-foreground/90 text-ellipsis">
@@ -165,7 +165,7 @@ function SessionPage() {
         </MessageScrollerProvider>
       </div>
 
-      <div className="mx-auto w-full max-w-3xl px-4 pb-4">
+      <div className="mx-auto w-full max-w-3xl">
         <PromptInput />
       </div>
     </div>
@@ -184,7 +184,9 @@ function ItemView({
   }
 
   if (item.role === "reasoning") {
-    return <ReasoningTrace text={messageText(item.content)} streaming={streaming} />;
+    return (
+      <ReasoningTrace text={messageText(item.content)} streaming={streaming} />
+    );
   }
 
   const text = messageText(item.content);

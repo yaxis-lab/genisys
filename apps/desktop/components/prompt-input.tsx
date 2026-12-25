@@ -142,7 +142,7 @@ export function PromptInput() {
           tabIndex={-1}
           onChange={onAttach}
         />
-        <InputGroup className="rounded-2xl! border! border-white/14! shadow-xl! backdrop-blur-md! transition-shadow! focus-within:ring-2! focus-within:ring-genisys-500/45! bg-surface-card/90! has-disabled:[&:not(:has([popover]_:disabled))]:opacity-100!" >
+        <InputGroup className="rounded-xl! border! border-black/16! shadow-xl! backdrop-blur-md! transition-shadow! focus-within:ring-2! focus-within:ring-genisys-300! bg-surface-card! has-disabled:[&:not(:has([popover]_:disabled))]:opacity-100!" >
           {files.length > 0 && (
             <InputGroupAddon align="block-start" className="flex-wrap">
               {files.map((file) => (

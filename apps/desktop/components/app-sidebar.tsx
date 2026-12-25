@@ -1,6 +1,6 @@
 import React from "react";
 import { Link, useParams } from "@tanstack/react-router";
-import { ChevronRight, GalleryVerticalEnd, Plus } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
 import {
   SidebarHeader,
   Sidebar,
@@ -20,6 +20,8 @@ import {
 import { useInfiniteSessions } from "@/hooks/use-session";
 import { ScrollArea } from "./ui/scroll-area";
 import { Button } from "./ui/button";
+import Logo from "./svg/Logo";
+import { cn } from "@/lib/utils";
 
 export default function AppSidebar({
   ...props
@@ -40,34 +42,30 @@ export default function AppSidebar({
       {...props}
       className="border-none"
     >
-      <div className="w-full h-dvh overflow-y-auto border-r border-white/8 bg-surface-card pt-10">
-        <SidebarHeader>
+      <div className="w-full h-dvh overflow-y-auto border-r border-black/8 bg-surface-popover pt-10">
+        <SidebarHeader className="border-b border-black/8">
           <SidebarMenu>
             <SidebarMenuItem>
               <div className="h-12 text-sm flex w-full items-center gap-2 overflow-hidden p-1.5">
-                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-                  <GalleryVerticalEnd className="size-4" />
+                <div className="aspect-square size-8 inline-flex items-center justify-center rounded-lg bg-genisys-500 text-surface-canvas shadow-md">
+                  <Logo className="size-5 stroke-[2.2]" />
                 </div>
                 <div className="flex flex-col gap-0.5 leading-none">
-                  <span className="font-medium">Genisys</span>
-                  <span className="">v1.0.0</span>
+                  <span className="font-semibold text-lg">Keppler</span>
                 </div>
               </div>
             </SidebarMenuItem>
           </SidebarMenu>
         </SidebarHeader>
-        <SidebarContent className="gap-0 gap-y-4">
-          <SidebarMenu>
+        <SidebarContent className="gap-0">
+          <SidebarMenu className="py-4 border-b border-black/8">
             <SidebarMenuItem className="px-2">
               <SidebarMenuButton
                 render={<Link to="/" />}
-                className="bg-genisys-500 hover:bg-genisys-600 active:bg-genisys-600 h-9 cursor-pointer font-medium text-surface-rail hover:text-surface-rail active:text-surface-rail transition-all"
+                className="bg-genisys-500 hover:bg-genisys-500 active:bg-genisys-500 h-10 cursor-pointer font-medium text-surface-rail hover:text-surface-rail active:text-surface-rail transition-all"
               >
                 <Plus className="h-4 w-4 shrink-0" />
                 <span className="flex-1 text-left">New Session</span>
-                <kbd className="rounded px-1 py-0.5 font-mono text-[10px] font-medium dark:bg-surface-rail/18 bg-white/22">
-                  ⌘N
-                </kbd>
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
@@ -97,14 +95,11 @@ export default function AppSidebar({
                                 params={{ sessionId: session.id }}
                               />
                             }
+                            className={cn(
+                              sessionId === session.id && "bg-white!",
+                            )}
                             isActive={sessionId === session.id}
                           >
-                            {sessionId === session.id ? (
-                              <span
-                                aria-hidden="true"
-                                className="absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-full bg-genisys-500"
-                              />
-                            ) : null}
                             <span className="w-full truncate text-left">
                               {session.name}
                             </span>
