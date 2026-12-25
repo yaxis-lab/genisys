@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-export const Route = createFileRoute("/usage")({
+export const Route = createFileRoute("/settings/usage")({
   component: Usage,
 });
 

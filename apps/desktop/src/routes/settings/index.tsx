@@ -1,14 +1,14 @@
-import { Button } from "@/components/ui/button";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, ChartLine, ChevronRight, Users } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
-export const Route = createFileRoute("/settings")({
+export const Route = createFileRoute("/settings/")({
   component: SettingsPage,
 });
 
 function SettingsPage() {
   return (
-    <main className="relative flex h-full min-h-0 flex-col bg-background text-foreground select-none">
+    <main className="relative flex h-full min-h-0 flex-col bg-background text-foreground select-none p-4">
       <div className="max-w-3xl mx-auto py-27 w-full space-y-10">
         <div className="flex items-start justify-between border-b border-black/8 px-8 pb-10">
           <div className="space-y-1">
@@ -36,7 +36,7 @@ function SettingsPage() {
 
         <div className="w-full bg-surface-popover rounded-md">
           <Link
-            to="/account"
+            to="/settings/account"
             className="w-full flex items-center justify-between hover:bg-surface-hover py-4 px-4 rounded-t-md"
           >
             <div className="flex items-start gap-5">
@@ -55,7 +55,7 @@ function SettingsPage() {
           </Link>
 
           <Link
-            to="/usage"
+            to="/settings/usage"
             className="w-full flex items-center justify-between hover:bg-surface-hover rounded-b-md py-4 px-4 border-t border-black/8"
           >
             <div className="flex items-start gap-5">

@@ -1,5 +1,5 @@
 import React from "react";
-import { Link, useParams } from "@tanstack/react-router";
+import { Link, useParams, useRouterState } from "@tanstack/react-router";
 import { ChevronRight, Plus } from "lucide-react";
 import {
   SidebarHeader,
@@ -28,6 +28,9 @@ export default function AppSidebar({
   ...props
 }: React.ComponentProps<typeof Sidebar>) {
   const { sessionId } = useParams({ strict: false }) as { sessionId?: string };
+  const pathname = useRouterState({
+    select: (state) => state.location.pathname,
+  });
   const { sessions, hasMore, loadMore, loadLess, isValidating, pagination } =
     useInfiniteSessions({
       limit: 20,
@@ -148,7 +151,12 @@ export default function AppSidebar({
             <SidebarMenuItem>
               <SidebarMenuButton
                 render={<Link to="/settings" />}
-                className={cn("hover:bg-white")}
+                className={cn(
+                  "hover:bg-white",
+                  (pathname === "/settings" ||
+                    pathname.startsWith("/settings/")) &&
+                    "bg-white!",
+                )}
               >
                 <span className="w-full truncate text-left">{"Settings"}</span>
               </SidebarMenuButton>

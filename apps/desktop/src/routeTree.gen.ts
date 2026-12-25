@@ -11,10 +11,10 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as SplatRouteImport } from './routes/$'
-import { Route as AccountRouteImport } from './routes/account'
-import { Route as SettingsRouteImport } from './routes/settings'
-import { Route as UsageRouteImport } from './routes/usage'
 import { Route as SessionsSessionIdRouteImport } from './routes/sessions.$sessionId'
+import { Route as SettingsIndexRouteImport } from './routes/settings/index'
+import { Route as SettingsAccountRouteImport } from './routes/settings/account'
+import { Route as SettingsUsageRouteImport } from './routes/settings/usage'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -26,75 +26,86 @@ const SplatRoute = SplatRouteImport.update({
   path: '/$',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AccountRoute = AccountRouteImport.update({
-  id: '/account',
-  path: '/account',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SettingsRoute = SettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const UsageRoute = UsageRouteImport.update({
-  id: '/usage',
-  path: '/usage',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const SessionsSessionIdRoute = SessionsSessionIdRouteImport.update({
   id: '/sessions/$sessionId',
   path: '/sessions/$sessionId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsIndexRoute = SettingsIndexRouteImport.update({
+  id: '/settings/',
+  path: '/settings/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsAccountRoute = SettingsAccountRouteImport.update({
+  id: '/settings/account',
+  path: '/settings/account',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsUsageRoute = SettingsUsageRouteImport.update({
+  id: '/settings/usage',
+  path: '/settings/usage',
   getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/$': typeof SplatRoute
-  '/account': typeof AccountRoute
-  '/settings': typeof SettingsRoute
-  '/usage': typeof UsageRoute
   '/sessions/$sessionId': typeof SessionsSessionIdRoute
+  '/settings/account': typeof SettingsAccountRoute
+  '/settings/usage': typeof SettingsUsageRoute
+  '/settings/': typeof SettingsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/$': typeof SplatRoute
-  '/account': typeof AccountRoute
-  '/settings': typeof SettingsRoute
-  '/usage': typeof UsageRoute
   '/sessions/$sessionId': typeof SessionsSessionIdRoute
+  '/settings/account': typeof SettingsAccountRoute
+  '/settings/usage': typeof SettingsUsageRoute
+  '/settings': typeof SettingsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/$': typeof SplatRoute
-  '/account': typeof AccountRoute
-  '/settings': typeof SettingsRoute
-  '/usage': typeof UsageRoute
   '/sessions/$sessionId': typeof SessionsSessionIdRoute
+  '/settings/account': typeof SettingsAccountRoute
+  '/settings/usage': typeof SettingsUsageRoute
+  '/settings/': typeof SettingsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/$' | '/account' | '/settings' | '/usage' | '/sessions/$sessionId'
+    | '/'
+    | '/$'
+    | '/sessions/$sessionId'
+    | '/settings/account'
+    | '/settings/usage'
+    | '/settings/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/$' | '/account' | '/settings' | '/usage' | '/sessions/$sessionId'
+  to:
+    | '/'
+    | '/$'
+    | '/sessions/$sessionId'
+    | '/settings/account'
+    | '/settings/usage'
+    | '/settings'
   id:
     | '__root__'
     | '/'
     | '/$'
-    | '/account'
-    | '/settings'
-    | '/usage'
     | '/sessions/$sessionId'
+    | '/settings/account'
+    | '/settings/usage'
+    | '/settings/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   SplatRoute: typeof SplatRoute
-  AccountRoute: typeof AccountRoute
-  SettingsRoute: typeof SettingsRoute
-  UsageRoute: typeof UsageRoute
   SessionsSessionIdRoute: typeof SessionsSessionIdRoute
+  SettingsAccountRoute: typeof SettingsAccountRoute
+  SettingsUsageRoute: typeof SettingsUsageRoute
+  SettingsIndexRoute: typeof SettingsIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -113,32 +124,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SplatRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/account': {
-      id: '/account'
-      path: '/account'
-      fullPath: '/account'
-      preLoaderRoute: typeof AccountRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/settings': {
-      id: '/settings'
-      path: '/settings'
-      fullPath: '/settings'
-      preLoaderRoute: typeof SettingsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/usage': {
-      id: '/usage'
-      path: '/usage'
-      fullPath: '/usage'
-      preLoaderRoute: typeof UsageRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/sessions/$sessionId': {
       id: '/sessions/$sessionId'
       path: '/sessions/$sessionId'
       fullPath: '/sessions/$sessionId'
       preLoaderRoute: typeof SessionsSessionIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings/': {
+      id: '/settings/'
+      path: '/settings'
+      fullPath: '/settings/'
+      preLoaderRoute: typeof SettingsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings/account': {
+      id: '/settings/account'
+      path: '/settings/account'
+      fullPath: '/settings/account'
+      preLoaderRoute: typeof SettingsAccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings/usage': {
+      id: '/settings/usage'
+      path: '/settings/usage'
+      fullPath: '/settings/usage'
+      preLoaderRoute: typeof SettingsUsageRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -147,10 +158,10 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   SplatRoute: SplatRoute,
-  AccountRoute: AccountRoute,
-  SettingsRoute: SettingsRoute,
-  UsageRoute: UsageRoute,
   SessionsSessionIdRoute: SessionsSessionIdRoute,
+  SettingsAccountRoute: SettingsAccountRoute,
+  SettingsUsageRoute: SettingsUsageRoute,
+  SettingsIndexRoute: SettingsIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
