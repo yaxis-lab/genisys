@@ -10,7 +10,7 @@ interface ImportMeta {
 }
 
 interface Window {
-  genisys?: {
+  keppler?: {
     runtime: () => Promise<{
       apiBaseUrl: string;
       apiToken: string;

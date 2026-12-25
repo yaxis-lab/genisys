@@ -6,6 +6,6 @@ interface Runtime {
   platform: string;
 }
 
-contextBridge.exposeInMainWorld("genisys", {
-  runtime: (): Promise<Runtime> => ipcRenderer.invoke("genisys:runtime"),
+contextBridge.exposeInMainWorld("keppler", {
+  runtime: (): Promise<Runtime> => ipcRenderer.invoke("keppler:runtime"),
 });

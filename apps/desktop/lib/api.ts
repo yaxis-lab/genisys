@@ -7,11 +7,11 @@ interface Runtime {
 let pending: Promise<Runtime | null> | null = null;
 
 function runtime() {
-  if (typeof window === "undefined" || !window.genisys) {
+  if (typeof window === "undefined" || !window.keppler) {
     return Promise.resolve(null);
   }
 
-  pending ??= window.genisys.runtime().catch(() => null);
+  pending ??= window.keppler.runtime().catch(() => null);
 
   return pending;
 }

@@ -16,7 +16,7 @@ function projectRoot() {
 }
 
 function apiBinary() {
-  const name = process.platform === "win32" ? "genisys-api.exe" : "genisys-api";
+  const name = process.platform === "win32" ? "keppler-api.exe" : "keppler-api";
 
   return join(process.resourcesPath, "api", name);
 }
@@ -166,7 +166,7 @@ async function createWindow(baseUrl: string) {
 app.whenReady().then(async () => {
   const token = randomBytes(24).toString("hex");
 
-  ipcMain.handle("genisys:runtime", () => ({
+  ipcMain.handle("keppler:runtime", () => ({
     apiBaseUrl: runtime?.apiBaseUrl ?? "",
     apiToken: runtime?.apiToken ?? "",
     platform: process.platform,
@@ -180,7 +180,7 @@ app.whenReady().then(async () => {
     await createWindow(baseUrl);
   } catch (error) {
     dialog.showErrorBox(
-      "Genisys could not start",
+      "Keppler could not start",
       error instanceof Error ? error.message : String(error),
     );
 

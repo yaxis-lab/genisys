@@ -1,5 +1,5 @@
-appId: com.defaultlayer.genisys
-productName: Genisys
+appId: com.defaultlayer.keppler
+productName: Keppler
 directories:
   output: release
 files:
@@ -14,14 +14,17 @@ extraResources:
   - from: ../../src/db/migrations
     to: migrations
 mac:
+  icon: build/icon.png
   category: public.app-category.developer-tools
   target:
     - dmg
     - zip
 win:
+  icon: build/icon.png
   target:
     - nsis
 linux:
+  icon: build/icon.png
   category: Development
   target:
     - AppImage
