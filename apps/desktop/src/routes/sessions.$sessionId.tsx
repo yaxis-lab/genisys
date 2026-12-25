@@ -102,7 +102,27 @@ function SessionPage() {
   const items = useMemo(() => {
     const history = [...messages]
       .filter((message) => startedAt === null || message.createdAt < startedAt)
-      .reverse();
+      .reverse()
+      .flatMap((message) => {
+        const reasoning = message.reasoningContent?.trim();
+
+        if (message.role !== "assistant" || !reasoning) return [message];
+
+        return [
+          {
+            ...message,
+            id: `${message.id}-reasoning`,
+            role: "reasoning",
+            content: { success: true, data: reasoning, error: null },
+            toolName: null,
+            toolArgs: null,
+            toolIcon: null,
+            toolStatus: null,
+            reasoningContent: null,
+          },
+          message,
+        ];
+      });
 
     return [...history, ...liveItems];
   }, [messages, liveItems, startedAt]);
@@ -210,11 +230,6 @@ function ItemView({
       <MessageContent>
         <Bubble variant="ghost" className="w-full">
           <BubbleContent className="w-full max-w-full px-0 py-0">
-            {item.reasoningContent ? (
-              <div className="mb-3">
-                <ReasoningTrace text={item.reasoningContent} />
-              </div>
-            ) : null}
             {text ? (
               <MarkdownText text={text} streaming={streaming} />
             ) : streaming ? (
