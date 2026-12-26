@@ -1,6 +1,7 @@
 import React from "react";
 import { Link, useParams, useRouterState } from "@tanstack/react-router";
-import { ChevronRight, Plus } from "lucide-react";
+import { ChevronRight, Plus, Settings } from "lucide-react";
+import { cn } from "@/lib/utils";
 import {
   SidebarHeader,
   Sidebar,
@@ -12,17 +13,16 @@ import {
   SidebarGroupLabel,
   SidebarGroupContent,
   SidebarFooter,
-} from "./ui/sidebar";
+} from "@/components/ui/sidebar";
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from "./ui/collapsible";
+} from "@/components/ui/collapsible";
 import { useInfiniteSessions } from "@/hooks/use-session";
-import { ScrollArea } from "./ui/scroll-area";
-import { Button } from "./ui/button";
-import Logo from "./svg/Logo";
-import { cn } from "@/lib/utils";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Button } from "@/components/ui/button";
+import Logo from "@/components/svg/Logo";
 
 export default function AppSidebar({
   ...props
@@ -69,7 +69,7 @@ export default function AppSidebar({
                 render={<Link to="/" />}
                 className="bg-genisys-500 hover:bg-genisys-500 active:bg-genisys-500 h-10 cursor-pointer font-medium text-surface-rail hover:text-surface-rail active:text-surface-rail transition-all"
               >
-                <Plus className="h-4 w-4 shrink-0" />
+                <Plus className="size-4 shrink-0" />
                 <span className="flex-1 text-left">New Session</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
@@ -146,18 +146,19 @@ export default function AppSidebar({
           </Collapsible>
         </SidebarContent>
 
-        <SidebarFooter>
+        <SidebarFooter className="border-t border-black/8 py-4">
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton
                 render={<Link to="/settings" />}
                 className={cn(
-                  "hover:bg-white",
+                  "hover:bg-white rounded-md py-3!",
                   (pathname === "/settings" ||
                     pathname.startsWith("/settings/")) &&
                     "bg-white!",
                 )}
               >
+                <Settings className="size-4" />
                 <span className="w-full truncate text-left">{"Settings"}</span>
               </SidebarMenuButton>
             </SidebarMenuItem>

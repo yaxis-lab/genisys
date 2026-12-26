@@ -9,7 +9,7 @@ export const Route = createFileRoute("/settings/")({
 function SettingsPage() {
   return (
     <main className="relative flex h-full min-h-0 flex-col bg-background text-foreground select-none p-4">
-      <div className="max-w-3xl mx-auto py-27 w-full space-y-10">
+      <div className="max-w-3xl mx-auto py-24 w-full space-y-10">
         <div className="flex items-start justify-between border-b border-black/8 px-8 pb-10">
           <div className="space-y-1">
             <h2 className="font-semibold tracking-tighter text-ink">
@@ -37,7 +37,7 @@ function SettingsPage() {
         <div className="w-full bg-surface-popover rounded-md">
           <Link
             to="/settings/account"
-            className="w-full flex items-center justify-between hover:bg-surface-hover py-4 px-4 rounded-t-md"
+            className="w-full flex items-center justify-between hover:bg-surface-hover p-4 rounded-t-md"
           >
             <div className="flex items-start gap-5">
               <Users className="size-5" />
@@ -56,7 +56,7 @@ function SettingsPage() {
 
           <Link
             to="/settings/usage"
-            className="w-full flex items-center justify-between hover:bg-surface-hover rounded-b-md py-4 px-4 border-t border-black/8"
+            className="w-full flex items-center justify-between hover:bg-surface-hover rounded-b-md p-4 border-t border-black/8"
           >
             <div className="flex items-start gap-5">
               <ChartLine className="size-5" />
