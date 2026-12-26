@@ -9,7 +9,11 @@ const webPort = Number(process.env.DEV_WEB_PORT ?? 5173);
 
 export default defineConfig({
   main: {
-    plugins: [externalizeDepsPlugin()],
+    plugins: [
+      externalizeDepsPlugin({
+        exclude: ["@better-auth/electron", "better-auth", "conf"],
+      }),
+    ],
     build: {
       outDir: "out/main",
       rollupOptions: {
@@ -19,7 +23,9 @@ export default defineConfig({
     },
   },
   preload: {
-    plugins: [externalizeDepsPlugin()],
+    plugins: [
+      externalizeDepsPlugin({ exclude: ["@better-auth/electron"] }),
+    ],
     build: {
       outDir: "out/preload",
       rollupOptions: {

@@ -8,6 +8,10 @@ files:
   - "!node_modules/**"
 asar: false
 npmRebuild: false
+protocols:
+  - name: Keppler
+    schemes:
+      - com.defaultlayer.keppler
 extraResources:
   - from: build/icon.png
     to: icon.png

@@ -9,6 +9,17 @@ interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
 
+interface AuthUser {
+  id: string;
+  email: string;
+  name: string;
+  image?: string | null;
+}
+
+interface AuthRequestOptions {
+  provider?: string;
+}
+
 interface Window {
   keppler?: {
     runtime: () => Promise<{
@@ -16,5 +27,13 @@ interface Window {
       apiToken: string;
       platform: string;
     }>;
+    cancelAuth: () => Promise<{ cancelled: boolean }>;
   };
+  getUser?: () => Promise<AuthUser | null>;
+  requestAuth?: (options?: AuthRequestOptions) => Promise<void>;
+  signOut?: () => Promise<void>;
+  authenticate?: (data: { token: string }) => Promise<void>;
+  onAuthenticated?: (callback: (user: AuthUser) => void) => () => void;
+  onUserUpdated?: (callback: (user: AuthUser | null) => void) => () => void;
+  onAuthError?: (callback: (context: { message: string }) => void) => () => void;
 }

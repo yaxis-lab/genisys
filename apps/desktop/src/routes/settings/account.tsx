@@ -2,12 +2,15 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { cn } from "cn";
 import { ArrowLeft, LogOut, Mail, Trash } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/hooks/use-auth";
 
 export const Route = createFileRoute("/settings/account")({
   component: AccountPage,
 });
 
 function AccountPage() {
+  const { user, signOut } = useAuth();
+
   return (
     <main className="relative flex h-full min-h-0 flex-col bg-background text-foreground select-none p-4">
       <div className="max-w-3xl mx-auto py-24 w-full space-y-10">
@@ -39,18 +42,18 @@ function AccountPage() {
           </div>
         </div>
 
-        <Profile />
+        <Profile user={user} />
         <ConnectedAccounts />
-        <Session />
+        <Session onSignOut={signOut} />
       </div>
     </main>
   );
 }
 
-function Profile() {
-  const initials = "S";
-  const name = "Soumyaranjan Sahu";
-  const email = "";
+function Profile({ user }: { user: AuthUser | null }) {
+  const name = user?.name ?? "";
+  const email = user?.email ?? "";
+  const initials = (name || email || "?").slice(0, 1).toUpperCase();
   const organization = "";
   const role = "";
 
@@ -154,7 +157,7 @@ function ConnectedAccounts() {
   );
 }
 
-function Session() {
+function Session({ onSignOut }: { onSignOut: () => Promise<void> }) {
   return (
     <div className="w-full space-y-3">
       <div className="flex items-center justify-between">
@@ -186,11 +189,10 @@ function Session() {
           <Button
             type="button"
             variant={"outline"}
+            onClick={() => void onSignOut()}
             className={cn(
               "cursor-pointer rounded-md border px-3 py-1.5 text-xs font-medium bg-surface-card! transition-colors border-black/16",
-              true
-                ? "text-ink-muted hover:border-red-400/60 hover:text-red-600"
-                : "text-ink hover:border-genisys-500 hover:text-genisys-500",
+              "text-ink-muted hover:border-red-400/60 hover:text-red-600",
             )}
           >
             <span>Log out</span>
