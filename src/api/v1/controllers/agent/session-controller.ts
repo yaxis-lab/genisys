@@ -405,6 +405,10 @@ export async function conversation(c: Context, body: ConversationBodySchema) {
             data: response,
             error: null,
           },
+          modelId: body.modelId,
+          modelName: body.modelName,
+          thinkingMode: body.thinkingMode,
+          reasoningLevel: body.reasoningLevel,
           reasoningContent: reasoning,
           createdAt: nextCreatedAt(),
         });
@@ -441,6 +445,10 @@ export async function conversation(c: Context, body: ConversationBodySchema) {
             data: response,
             error: null,
           },
+          modelId: body.modelId,
+          modelName: body.modelName,
+          thinkingMode: body.thinkingMode,
+          reasoningLevel: body.reasoningLevel,
           reasoningContent: reasoning,
           promptTokens: usageByRequest.size > 0 ? usage.promptTokens : null,
           completionTokens:

@@ -118,7 +118,16 @@ export function clearSession(sessionId: string) {
   });
 }
 
-export async function startSessionStream(sessionId: string, prompt: string) {
+export async function startSessionStream(
+  sessionId: string,
+  prompt: string,
+  config: {
+    modelId: string;
+    modelName: string;
+    thinkingMode: boolean;
+    reasoningLevel: string;
+  },
+) {
   if (controllers.has(sessionId)) return;
 
   const controller = new AbortController();
@@ -147,7 +156,7 @@ export async function startSessionStream(sessionId: string, prompt: string) {
     const response = await apiResponse("/api/v1/sessions/conversation", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sessionId, prompt }),
+      body: JSON.stringify({ sessionId, prompt, ...config }),
       signal: controller.signal,
     });
 
@@ -221,12 +230,16 @@ function applyFrame(sessionId: string, frame: string) {
   applyEvent(sessionId, event, payload);
 }
 
-function withText(item: ConversationMessage, text: string): ConversationMessage {
+function withText(
+  item: ConversationMessage,
+  text: string,
+): ConversationMessage {
   return {
     ...item,
     content: {
       ...item.content,
-      data: (typeof item.content.data === "string" ? item.content.data : "") + text,
+      data:
+        (typeof item.content.data === "string" ? item.content.data : "") + text,
     },
   };
 }

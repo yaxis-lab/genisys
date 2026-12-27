@@ -35,6 +35,8 @@ import {
   InputGroupButton,
   InputGroupTextarea,
 } from "@/components/ui/input-group";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 
 type AttachmentFile = {
   id: string;
@@ -57,6 +59,7 @@ export function PromptInput() {
   const { models, isLoading } = useGetModels();
   const [model, setModel] = React.useState(models[0]?.id);
   const [effort, setEffort] = React.useState(efforts[1].id);
+  const [thinkingMode, setThinkingMode] = React.useState<boolean>(true);
   const formRef = React.useRef<HTMLFormElement>(null);
   const inputRef = React.useRef<HTMLInputElement>(null);
   const { status } = useSessionStream(sessionId ?? "");
@@ -100,11 +103,25 @@ export function PromptInput() {
       return;
     }
 
+    if (!currentModel || !currentEffort) {
+      return;
+    }
+
     if (sessionId) {
-      void startSessionStream(sessionId, text);
+      void startSessionStream(sessionId, text, {
+        modelId: currentModel.modelId,
+        modelName: currentModel.name,
+        reasoningLevel: currentEffort.name,
+        thinkingMode,
+      });
     } else {
       const newSessionId = crypto.randomUUID();
-      void startSessionStream(newSessionId, text);
+      void startSessionStream(newSessionId, text, {
+        modelId: currentModel.modelId,
+        modelName: currentModel.name,
+        reasoningLevel: currentEffort.name,
+        thinkingMode,
+      });
       void navigate({
         to: "/sessions/$sessionId",
         params: { sessionId: newSessionId },
@@ -142,7 +159,7 @@ export function PromptInput() {
           tabIndex={-1}
           onChange={onAttach}
         />
-        <InputGroup className="rounded-xl! border! border-black/16! shadow-xl! backdrop-blur-md! transition-shadow! focus-within:ring-2! focus-within:ring-genisys-300! bg-surface-card! has-disabled:[&:not(:has([popover]_:disabled))]:opacity-100!" >
+        <InputGroup className="rounded-xl! border! border-black/16! shadow-xl! backdrop-blur-md! transition-shadow! focus-within:ring-2! focus-within:ring-genisys-300! bg-surface-card! has-disabled:[&:not(:has([popover]_:disabled))]:opacity-100!">
           {files.length > 0 && (
             <InputGroupAddon align="block-start" className="flex-wrap">
               {files.map((file) => (
@@ -249,6 +266,23 @@ export function PromptInput() {
                 }
               />
               <DropdownMenuContent align="start" className="w-36">
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>Options</DropdownMenuLabel>
+                  <div className="flex items-center justify-between gap-2 py-1.5 pr-1.5 pl-2">
+                    <Label
+                      htmlFor="thinking-mode"
+                      className="text-sm font-normal text-popover-foreground"
+                    >
+                      Thinking
+                    </Label>
+                    <Switch
+                      id="thinking-mode"
+                      size="sm"
+                      checked={thinkingMode}
+                      onCheckedChange={setThinkingMode}
+                    />
+                  </div>
+                </DropdownMenuGroup>
                 <DropdownMenuGroup>
                   <DropdownMenuLabel>Effort</DropdownMenuLabel>
                   <DropdownMenuRadioGroup

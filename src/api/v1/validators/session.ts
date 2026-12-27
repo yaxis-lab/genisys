@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { optional, z } from "zod";
 import { paginationQuerySchema } from "./pagination";
 
 export const sessionIdSchema = z.object({
@@ -18,6 +18,15 @@ export const conversationBodySchema = z.object({
     .trim()
     .min(1, { error: "prompt cannot be empty" })
     .max(12000, { error: "prompt must be at most 12000 characters" }),
+  modelId: z.string({ error: "Model id is required" }).optional(),
+  modelName: z.string({ error: "Model name is required" }).optional(),
+  thinkingMode: z.coerce
+    .boolean({ error: "Thinking mode is required" })
+    .optional()
+    .default(false),
+  reasoningLevel: z
+    .string({ error: "Provide valid reasoning effort." })
+    .optional(),
 });
 export type ConversationBodySchema = z.infer<typeof conversationBodySchema>;
 
@@ -28,4 +37,3 @@ export type ListSessionConversationSchema = z.infer<
 
 export const listSessionsSchema = paginationQuerySchema();
 export type ListSessionsSchema = z.infer<typeof listSessionsSchema>;
-
