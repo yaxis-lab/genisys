@@ -66,11 +66,13 @@ function errorMessage(body: unknown, status: number): string {
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const { baseUrl, token } = await endpoint();
+  const portal = await portalToken();
   const response = await fetch(`${baseUrl}${path}`, {
     ...init,
     headers: {
       "Content-Type": "application/json",
       ...(token ? { "X-Api-Token": token } : {}),
+      ...(portal ? { "X-Portal-Token": portal } : {}),
       ...init.headers,
     },
   });

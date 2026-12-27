@@ -1,14 +1,64 @@
+import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig,
+} from "@/components/ui/chart";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  useTokenCost,
+  useTokenUsage,
+  type UsagePeriod,
+  type UsagePoint,
+} from "@/hooks/use-usage";
 
 export const Route = createFileRoute("/settings/usage")({
   component: Usage,
 });
 
+const chartConfig = {
+  totalTokens: {
+    label: "Tokens",
+    color: "var(--genisys-500)",
+  },
+} satisfies ChartConfig;
+
+const compact = (value: number) =>
+  new Intl.NumberFormat("en-US", {
+    notation: "compact",
+    maximumFractionDigits: 2,
+  }).format(value);
+
+const money = (value: number) =>
+  new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: 2,
+  }).format(value);
+
+const tickLabel = (value: string) => value.split(",")[0];
+
+const monthTick = (month?: string) => {
+  if (!month) return "";
+  const [year, value] = month.split("-");
+  const date = new Date(Date.UTC(Number(year), Number(value) - 1, 1));
+  const name = new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    timeZone: "UTC",
+  }).format(date);
+
+  return `${name} '${year.slice(2)}`;
+};
+
 function Usage() {
   return (
-    <main className="relative flex h-full min-h-0 flex-col bg-background text-foreground select-none p-4">
+    <main className="relative flex h-full min-h-0 flex-col overflow-y-auto bg-background text-foreground select-none p-4">
       <div className="max-w-3xl mx-auto py-24 w-full space-y-10">
         <div className="flex items-start justify-between border-b border-black/8 pb-10">
           <div className="space-y-1">
@@ -37,7 +87,154 @@ function Usage() {
             </Link>
           </div>
         </div>
+
+        <TokenUsage />
       </div>
     </main>
   );
 }
+
+function TokenUsage() {
+  const [period, setPeriod] = useState<UsagePeriod>("daily");
+
+  return (
+    <Tabs
+      value={period}
+      onValueChange={(value) => setPeriod(value as UsagePeriod)}
+      className="w-full"
+    >
+      <div className="w-full space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-ink-muted">
+            Token Usage
+          </span>
+
+          <TabsList className="h-9 gap-1 rounded-md bg-surface-popover">
+            <TabsTrigger
+              value="daily"
+              className="rounded-md shadow-none! px-4 font-mono text-xs uppercase tracking-wider text-ink-muted data-active:bg-genisys-500! data-active:text-white!"
+            >
+              Daily
+            </TabsTrigger>
+            <TabsTrigger
+              value="monthly"
+              className="rounded-md shadow-none! px-4 font-mono text-xs uppercase tracking-wider text-ink-muted data-active:bg-genisys-500! data-active:text-white!"
+            >
+              Monthly
+            </TabsTrigger>
+          </TabsList>
+        </div>
+
+        <div className="w-full rounded-md bg-surface-popover p-4 sm:p-6">
+          <TabsContent value="daily">
+            <TokenUsagePanel period="daily" />
+          </TabsContent>
+          <TabsContent value="monthly">
+            <TokenUsagePanel period="monthly" />
+          </TabsContent>
+        </div>
+      </div>
+    </Tabs>
+  );
+}
+
+function TokenUsagePanel({ period }: { period: UsagePeriod }) {
+  const usage = useTokenUsage(period);
+  const cost = useTokenCost(period);
+
+  const totals = usage.points.reduce(
+    (accumulator, point) => ({
+      tokens: accumulator.tokens + point.totalTokens,
+      prompt: accumulator.prompt + (point.promptTokens ?? 0),
+      completion: accumulator.completion + (point.completionTokens ?? 0),
+    }),
+    { tokens: 0, prompt: 0, completion: 0 },
+  );
+
+  const spend = cost.points.reduce((sum, point) => sum + point.cost, 0);
+
+  if (usage.isLoading) {
+    return (
+      <div className="space-y-6">
+        <Skeleton className="h-8 w-56 rounded-sm" />
+        <Skeleton className="h-64 w-full rounded-md" />
+      </div>
+    );
+  }
+
+  if (usage.error) {
+    return (
+      <p className="py-10 text-center text-sm text-ink-muted">
+        Could not load your usage.
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-wrap font-mono items-baseline gap-x-2 gap-y-1">
+          <span className="text-3xl font-semibold tracking-tighter text-ink">
+            {compact(totals.tokens)}
+          </span>
+        </div>
+
+        <span className="font-mono text-sm text-genisys-500">
+          {money(spend)}
+        </span>
+      </div>
+
+      <div className="rounded-md bg-white p-3 sm:p-6">
+        <TokenUsageChart
+          points={usage.points.map((point) => ({
+            ...point,
+            label: period === "monthly" ? monthTick(point.month) : point.label,
+          }))}
+        />
+      </div>
+    </div>
+  );
+}
+
+function TokenUsageChart({ points }: { points: UsagePoint[] }) {
+  return (
+    <ChartContainer config={chartConfig} className="h-64 w-full sm:h-80">
+      <BarChart
+        accessibilityLayer
+        data={points}
+        margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
+      >
+        <CartesianGrid
+          vertical={false}
+          strokeDasharray="4 4"
+          stroke="var(--color-surface-muted)"
+        />
+        <XAxis
+          dataKey="label"
+          interval={1}
+          tickLine={false}
+          axisLine={false}
+          tickMargin={10}
+          tickFormatter={tickLabel}
+          tick={{ fontSize: 11, fill: "var(--color-ink-muted)" }}
+        />
+        <YAxis
+          width={44}
+          tickLine={false}
+          axisLine={false}
+          tickFormatter={(value) => compact(Number(value))}
+          tick={{ fontSize: 11, fill: "var(--color-ink-muted)" }}
+        />
+        <ChartTooltip content={<ChartTooltipContent />} />
+        <Bar
+          dataKey="totalTokens"
+          fill="var(--color-genisys-500)"
+          radius={4}
+          maxBarSize={56}
+        />
+      </BarChart>
+    </ChartContainer>
+  );
+}
+
+
