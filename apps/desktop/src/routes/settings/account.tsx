@@ -14,7 +14,7 @@ function AccountPage() {
   return (
     <main className="relative flex h-full min-h-0 flex-col bg-background text-foreground select-none p-4">
       <div className="max-w-3xl mx-auto py-24 w-full space-y-10">
-        <div className="flex items-start justify-between border-b border-black/8 px-8 pb-10">
+        <div className="flex items-start justify-between border-b border-black/8 pb-10">
           <div className="space-y-1">
             <div className="mb-1.5 font-mono-tech text-[11px] uppercase tracking-wider text-ink-muted">
               <Link to="/settings" className="hover:text-ink hover:underline">
@@ -43,14 +43,17 @@ function AccountPage() {
         </div>
 
         <Profile user={user} />
-        <ConnectedAccounts />
+        <ConnectedAccounts user={user} />
         <Session onSignOut={signOut} />
       </div>
     </main>
   );
 }
 
-function Profile({ user }: { user: AuthUser | null }) {
+interface ProfileProps {
+  user: AuthUser | null;
+}
+function Profile({ user }: ProfileProps) {
   const name = user?.name ?? "";
   const email = user?.email ?? "";
   const initials = (name || email || "?").slice(0, 1).toUpperCase();
@@ -107,7 +110,10 @@ function Profile({ user }: { user: AuthUser | null }) {
   );
 }
 
-function ConnectedAccounts() {
+interface ConnectedAccountsProps {
+  user: AuthUser | null;
+}
+function ConnectedAccounts({ user }: ConnectedAccountsProps) {
   return (
     <div className="w-full space-y-3">
       <div className="flex items-center justify-between">
@@ -133,24 +139,9 @@ function ConnectedAccounts() {
               <h4 className="text-base font-semibold text-ink tracking-tighter leading-[1.01]">
                 Google / Gmail
               </h4>
-              <p className="text-ink-muted text-xs">
-                {""}
-              </p>
+              <p className="text-ink-muted text-xs">{user?.email}</p>
             </div>
           </div>
-
-          <Button
-            type="button"
-            variant={"outline"}
-            className={cn(
-              "cursor-pointer rounded-md border px-3 py-1.5 text-xs font-medium bg-surface-card! transition-colors border-black/16",
-              true
-                ? "text-ink-muted hover:border-red-400/60 hover:text-red-600"
-                : "text-ink hover:border-genisys-500 hover:text-genisys-500",
-            )}
-          >
-            <span>Disconnect</span>
-          </Button>
         </div>
       </div>
     </div>

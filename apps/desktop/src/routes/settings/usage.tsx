@@ -10,7 +10,7 @@ function Usage() {
   return (
     <main className="relative flex h-full min-h-0 flex-col bg-background text-foreground select-none p-4">
       <div className="max-w-3xl mx-auto py-24 w-full space-y-10">
-        <div className="flex items-start justify-between border-b border-black/8 px-8 pb-10">
+        <div className="flex items-start justify-between border-b border-black/8 pb-10">
           <div className="space-y-1">
             <div className="mb-1.5 font-mono-tech text-[11px] uppercase tracking-wider text-ink-muted">
               <Link to="/settings" className="hover:text-ink hover:underline">
