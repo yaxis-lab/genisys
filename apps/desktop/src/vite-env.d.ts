@@ -25,6 +25,7 @@ interface Window {
     runtime: () => Promise<{
       apiBaseUrl: string;
       apiToken: string;
+      portalWebUrl: string;
       platform: string;
     }>;
     cancelAuth: () => Promise<{ cancelled: boolean }>;

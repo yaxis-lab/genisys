@@ -21,6 +21,8 @@ const electronPlugin = electronClient({
   storage: storage(),
 }) as unknown as BetterAuthClientPlugin;
 
+export const WEB_URL = webUrl;
+
 export const authClient = createAuthClient({
   baseURL: apiUrl,
   plugins: [electronPlugin],

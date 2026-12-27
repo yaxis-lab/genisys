@@ -1,6 +1,13 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
+import {
+  ArrowLeft,
+  Coins,
+  CreditCard,
+  ExternalLink,
+  Layers,
+  Receipt,
+} from "lucide-react";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -11,6 +18,7 @@ import {
   type ChartConfig,
 } from "@/components/ui/chart";
 import { Skeleton } from "@/components/ui/skeleton";
+import { portalWebUrl } from "@/lib/api";
 import {
   useTokenCost,
   useTokenUsage,
@@ -18,6 +26,7 @@ import {
   type UsagePeriod,
   type UsagePoint,
 } from "@/hooks/use-usage";
+import { Badge } from "@/components/ui/badge";
 
 export const Route = createFileRoute("/settings/usage")({
   component: Usage,
@@ -89,10 +98,150 @@ function Usage() {
           </div>
         </div>
 
+        <SubscriptionDetails />
         <TokenUsage />
         <ModelUsage />
       </div>
     </main>
+  );
+}
+
+function SubscriptionDetails() {
+  const usage = useTokenUsage("monthly");
+  const models = useTopModels();
+  const [webUrl, setWebUrl] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    portalWebUrl().then((url) => {
+      if (active) setWebUrl(url);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const current = usage.points.at(-1);
+  const month = current?.month
+    ? new Intl.DateTimeFormat("en-US", {
+        month: "short",
+        timeZone: "UTC",
+      })
+        .format(
+          new Date(
+            Date.UTC(
+              Number(current.month.slice(0, 4)),
+              Number(current.month.slice(5, 7)) - 1,
+              1,
+            ),
+          ),
+        )
+        .toUpperCase()
+    : "";
+  const billingUrl = `${webUrl}/billing`;
+
+  return (
+    <div className="w-full space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-ink-muted">
+          Billing & Subscription
+        </span>
+      </div>
+
+      <div className="w-full overflow-hidden rounded-md bg-surface-popover">
+        <div className="flex flex-wrap items-start justify-between gap-4 p-5">
+          <div className="flex items-start gap-4">
+            <span className="flex size-14 shrink-0 items-center justify-center rounded-lg border border-genisys-500/20 bg-genisys-500/10 text-genisys-500">
+              <CreditCard className="size-6" />
+            </span>
+
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-3">
+                <h3 className="text-xl font-semibold tracking-tighter text-ink">
+                  Pro Plan
+                </h3>
+                <Badge className="rounded-md border border-genisys-500/30 bg-genisys-500/8 font-mono text-[10px] uppercase tracking-wider text-genisys-500">
+                  Active
+                </Badge>
+              </div>
+              <p className="text-sm text-ink-muted">$29/mo Billed monthly</p>
+            </div>
+          </div>
+
+          <a
+            href={billingUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex gap-2 cursor-pointer items-center rounded-md border border-black/8 bg-white px-4 py-2 text-xs font-medium text-ink transition-colors hover:bg-black/2"
+          >
+            <span>Manage plan</span>
+            <ExternalLink className="size-3.5" />
+          </a>
+        </div>
+
+        <div className="grid divide-y divide-black/8 border-t border-black/8 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+          <div className="space-y-3 p-5">
+            <div className="flex items-center gap-2">
+              <Receipt className="size-4 text-genisys-500" />
+              <span className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">
+                Credit balance
+              </span>
+            </div>
+
+            <div className="text-xl font-semibold tracking-tighter text-ink">
+              $42.80
+            </div>
+
+            <a
+              href={billingUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex cursor-pointer items-center font-mono text-[11px] uppercase tracking-wider text-genisys-500 hover:underline"
+            >
+              + Add credits
+            </a>
+          </div>
+
+          <div className="space-y-3 p-5">
+            <div className="flex items-center gap-2">
+              <Coins className="size-4 text-genisys-500" />
+              <span className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">
+                Usage cost{month ? ` (${month})` : ""}
+              </span>
+            </div>
+
+            <div className="text-xl font-semibold tracking-tighter text-ink">
+              $18.40
+            </div>
+
+            <p className="font-mono text-xs text-ink-muted">
+              Across {models.models.length}{" "}
+              {models.models.length === 1 ? "model" : "models"}
+            </p>
+          </div>
+
+          <div className="space-y-3 p-5">
+            <div className="flex items-center gap-2">
+              <Layers className="size-4 text-genisys-500" />
+              <span className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">
+                Total tokens{month ? ` (${month})` : ""}
+              </span>
+            </div>
+
+            <div className="text-xl font-semibold tracking-tighter text-ink">
+              {compact(current?.totalTokens ?? 0)}
+            </div>
+
+            <p className="font-mono text-xs text-ink-muted">
+              {compact(current?.promptTokens ?? 0)} in -{" "}
+              {compact(current?.completionTokens ?? 0)} out
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -233,6 +382,7 @@ function TokenUsageChart({ points }: { points: UsagePoint[] }) {
           fill="var(--color-genisys-500)"
           radius={4}
           maxBarSize={56}
+          isAnimationActive={false}
         />
       </BarChart>
     </ChartContainer>

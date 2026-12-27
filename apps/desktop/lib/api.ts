@@ -1,6 +1,7 @@
 interface Runtime {
   apiBaseUrl: string;
   apiToken: string;
+  portalWebUrl: string;
   platform: string;
 }
 
@@ -32,6 +33,10 @@ export function portalToken() {
     window.keppler?.sessionToken?.().catch(() => "") ?? Promise.resolve("");
 
   return portal;
+}
+
+export async function portalWebUrl() {
+  return runtime().then((resolved) => resolved?.portalWebUrl ?? "");
 }
 
 export class ApiError extends Error {
