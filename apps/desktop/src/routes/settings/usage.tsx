@@ -101,6 +101,7 @@ function Usage() {
         <SubscriptionDetails />
         <TokenUsage />
         <ModelUsage />
+        <BillingHistory />
       </div>
     </main>
   );
@@ -153,11 +154,11 @@ function SubscriptionDetails() {
       <div className="w-full overflow-hidden rounded-md bg-surface-popover">
         <div className="flex flex-wrap items-start justify-between gap-4 p-5">
           <div className="flex items-start gap-4">
-            <span className="flex size-14 shrink-0 items-center justify-center rounded-lg border border-genisys-500/20 bg-genisys-500/10 text-genisys-500">
+            <span className="flex size-12 shrink-0 items-center justify-center rounded-lg border border-genisys-500/20 bg-genisys-500/10 text-genisys-500">
               <CreditCard className="size-6" />
             </span>
 
-            <div className="space-y-1">
+            <div className="space-y-0.5">
               <div className="flex flex-wrap items-center gap-3">
                 <h3 className="text-xl font-semibold tracking-tighter text-ink">
                   Pro Plan
@@ -462,13 +463,70 @@ function ModelUsage() {
                 </div>
 
                 <span className="font-mono text-xs text-ink-muted">
-                  {share}% · {compact(model.promptTokens)} in /{" "}
+                  {share}% - {compact(model.promptTokens)} in /{" "}
                   {compact(model.completionTokens)} out
                 </span>
               </div>
             </div>
           );
         })}
+      </div>
+    </div>
+  );
+}
+
+const invoices = [
+  {
+    period: "Dec 2026",
+    plan: "Pro Plan + Usage",
+    status: "current",
+    amount: "$47.40",
+  },
+  {
+    period: "Nov 2026",
+    plan: "Pro Plan + Usage",
+    status: "paid",
+    amount: "$41.20",
+  },
+  { period: "Oct 2026", plan: "Pro Plan", status: "paid", amount: "$29.00" },
+];
+
+function BillingHistory() {
+  return (
+    <div className="w-full space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-ink-muted">
+          Billing History
+        </span>
+      </div>
+
+      <div className="w-full divide-y divide-black/8 overflow-hidden rounded-xl border border-black/8 bg-surface-popover">
+        {invoices.map((invoice) => (
+          <div
+            key={invoice.period}
+            className="flex flex-wrap items-center justify-between gap-3 p-5"
+          >
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="font-mono text-md font-semibold tracking-tight text-ink">
+                {invoice.period}
+              </span>
+              <span className="text-sm text-ink-muted">{invoice.plan}</span>
+              <span
+                className={
+                  invoice.status === "current"
+                    ? "rounded-full bg-genisys-500/16 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-genisys-500"
+                    : "rounded-full bg-emerald-500/16 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-emerald-700"
+                }
+              >
+                {invoice.status === "current" ? "Current" : "Paid"}
+              </span>
+            </div>
+
+            <span className="font-semibold tracking-tighter text-ink">
+              {invoice.amount}
+            </span>
+          </div>
+        ))}
       </div>
     </div>
   );
