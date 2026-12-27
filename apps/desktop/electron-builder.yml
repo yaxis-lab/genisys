@@ -8,6 +8,7 @@ files:
   - "!node_modules/**"
 asar: false
 npmRebuild: false
+afterSign: scripts/notarize.cjs
 protocols:
   - name: Keppler
     schemes:
@@ -22,6 +23,13 @@ extraResources:
 mac:
   icon: build/icon.png
   category: public.app-category.developer-tools
+  type: distribution
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  binaries:
+    - Contents/Resources/api/keppler-api
   target:
     - dmg
     - zip
