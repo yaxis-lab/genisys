@@ -1,12 +1,14 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import useSWR from "swr";
 import useSWRInfinite from "swr/infinite";
 import { api, type ApiError } from "@/lib/api";
 import {
   getSessionState,
+  onSessionTitle,
   startSessionStream,
   stopSession,
   subscribeSession,
+  type ConversationConfig,
 } from "@/lib/session-stream";
 import type { ConversationMessage, PageInfo, Session } from "@/types";
 
@@ -141,6 +143,8 @@ export function useInfiniteSessions(query: SessionsQuery = {}) {
       { revalidateFirstPage: false },
     );
 
+  useEffect(() => onSessionTitle(() => void mutate()), [mutate]);
+
   const pages = data ?? [];
   const last = pages.at(-1);
 
@@ -198,7 +202,8 @@ export function useSessionStream(sessionId: string) {
 
   return {
     ...state,
-    send: (prompt: string) => startSessionStream(sessionId, prompt),
+    send: (prompt: string, config: ConversationConfig) =>
+      startSessionStream(sessionId, prompt, config),
     stop: () => stopSession(sessionId),
   };
 }
