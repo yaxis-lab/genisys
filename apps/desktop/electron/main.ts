@@ -185,6 +185,16 @@ app.whenReady().then(async () => {
     app.dock?.setIcon(icon);
   }
 
+  ipcMain.handle("keppler:session-token", async () => {
+    try {
+      const { data } = await authClient.getSession();
+
+      return data?.session?.token ?? null;
+    } catch {
+      return null;
+    }
+  });
+
   ipcMain.handle("kepler:auth-cancel", () => {
     const pending = (
       globalThis as unknown as Record<symbol, Map<string, string> | undefined>

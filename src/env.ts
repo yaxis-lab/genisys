@@ -22,8 +22,6 @@ const envSchema = z.object({
   PORTAL_API_TOKEN: z.string({ error: "PORTAL_API_TOKEN is required." }),
   // DB
   DB_FILE_NAME: sqliteFileName.default("db.sqlite"),
-  // providers
-  OPENROUTER_API_KEY: z.string().min(1, "OPENROUTER_API_KEY is required"),
   // tools
   MAX_TOOL_CALLS: z.coerce.number().int().positive(),
   MAX_PARALLEL_TOOL_CALLS: z.coerce.number().int().positive(),

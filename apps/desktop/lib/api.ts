@@ -25,6 +25,15 @@ async function endpoint() {
   };
 }
 
+let portal: Promise<string | null> | null = null;
+
+export function portalToken() {
+  portal ??=
+    window.keppler?.sessionToken?.().catch(() => "") ?? Promise.resolve("");
+
+  return portal;
+}
+
 export class ApiError extends Error {
   readonly status: number;
   readonly body: unknown;
@@ -105,3 +114,6 @@ export async function apiResponse(
   );
 }
 
+if (typeof window !== "undefined") {
+  void portalToken();
+}

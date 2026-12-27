@@ -212,6 +212,20 @@ export async function getConversation(
 }
 
 export async function conversation(c: Context, body: ConversationBodySchema) {
+  const portalToken = c.req.header("x-portal-token");
+
+  if (!portalToken) {
+    return c.json(
+      {
+        success: false,
+        data: null,
+        error: "unauthorized",
+        message: "Sign in to continue.",
+      },
+      401,
+    );
+  }
+
   let session: { id: string; name: string } | null = null;
 
   try {
@@ -314,10 +328,17 @@ export async function conversation(c: Context, body: ConversationBodySchema) {
 
     try {
       try {
-        for await (const event of streamAgent(messages, {
-          sessionId: body.sessionId,
-          signal: controller.signal,
-        })) {
+        for await (const event of streamAgent(
+          messages,
+          { sessionId: body.sessionId, signal: controller.signal },
+          {
+            model: body.modelId ?? "nvidia/nemotron-3.5-super-vl:free",
+            modelName: body.modelName ?? undefined,
+            authToken: portalToken,
+            thinkingMode: body.thinkingMode,
+            reasoningLevel: body.reasoningLevel,
+          },
+        )) {
           if (stream.aborted || controller.signal.aborted) break;
 
           if (event.type === "text") {
@@ -458,7 +479,12 @@ export async function conversation(c: Context, body: ConversationBodySchema) {
         });
 
         if (!session) {
-          const title = await generateTitle(body.prompt, response);
+          const title = await generateTitle(body.prompt, response, {
+            model: body.modelId ?? "nvidia/nemotron-3.5-super-vl:free",
+            modelName: body.modelName ?? undefined,
+            token: portalToken,
+            sessionId: body.sessionId,
+          });
 
           if (title) {
             await db

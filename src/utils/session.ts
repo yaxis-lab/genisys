@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { Message } from "@/chat";
-import { streamChatCompletion, type Tool } from "@/providers/openrouter";
+import { streamChatCompletion, type PortalTool } from "@/providers/portal";
 
 const MAX_LENGTH = 60;
 
@@ -22,9 +22,9 @@ const INSTRUCTIONS =
 export async function generateTitle(
   prompt: string,
   reply: string,
-  model: string = "nvidia/nemotron-3.5-super-vl:free",
+  options: { model: string; modelName?: string; token: string; sessionId: string },
 ) {
-  const tool: Tool = {
+  const tool: PortalTool = {
     type: "function",
     function: {
       name: "name_session",
@@ -48,7 +48,8 @@ export async function generateTitle(
 
   try {
     const stream = await streamChatCompletion({
-      model,
+      model: options.model,
+      modelName: options.modelName,
       messages: [
         new Message({ role: "system", content: INSTRUCTIONS }),
         new Message({
@@ -58,7 +59,10 @@ export async function generateTitle(
       ],
       tools: [tool],
       toolChoice: "required",
-    });
+      thinkingMode: false,
+      sessionId: options.sessionId,
+      requestId: crypto.randomUUID(),
+    }, options.token);
 
     let name = "";
     let raw = "";

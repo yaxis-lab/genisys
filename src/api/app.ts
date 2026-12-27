@@ -32,7 +32,7 @@ app.use(async (c, next) => {
 app.use(
   cors({
     origin: (origin) => (LOOPBACK_ORIGIN.test(origin) ? origin : null),
-    allowHeaders: ["Content-Type", "X-Api-Token"],
+    allowHeaders: ["Content-Type", "X-Api-Token", "X-Portal-Token"],
     allowMethods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
   }),
 );

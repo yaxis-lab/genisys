@@ -1,5 +1,5 @@
 import { mutate } from "swr";
-import { api, apiResponse } from "@/lib/api";
+import { api, apiResponse, portalToken } from "@/lib/api";
 import type { Content, ConversationMessage } from "@/types";
 
 export type StreamStatus = "idle" | "streaming" | "done" | "stopped" | "error";
@@ -156,9 +156,13 @@ export async function startSessionStream(
   });
 
   try {
+    const token = await portalToken();
     const response = await apiResponse("/api/v1/sessions/conversation", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { "X-Portal-Token": token } : {}),
+      },
       body: JSON.stringify({ sessionId, prompt, ...config }),
       signal: controller.signal,
     });
