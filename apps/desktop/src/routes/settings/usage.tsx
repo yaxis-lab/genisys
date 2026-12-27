@@ -14,6 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import {
   useTokenCost,
   useTokenUsage,
+  useTopModels,
   type UsagePeriod,
   type UsagePoint,
 } from "@/hooks/use-usage";
@@ -89,6 +90,7 @@ function Usage() {
         </div>
 
         <TokenUsage />
+        <ModelUsage />
       </div>
     </main>
   );
@@ -125,7 +127,7 @@ function TokenUsage() {
           </TabsList>
         </div>
 
-        <div className="w-full rounded-md bg-surface-popover p-4 sm:p-6">
+        <div className="w-full rounded-md bg-surface-popover p-4">
           <TabsContent value="daily">
             <TokenUsagePanel period="daily" />
           </TabsContent>
@@ -171,7 +173,7 @@ function TokenUsagePanel({ period }: { period: UsagePeriod }) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-wrap font-mono items-baseline gap-x-2 gap-y-1">
           <span className="text-3xl font-semibold tracking-tighter text-ink">
@@ -237,4 +239,87 @@ function TokenUsageChart({ points }: { points: UsagePoint[] }) {
   );
 }
 
+function ModelUsage() {
+  const models = useTopModels();
+  const total = models.models.reduce((sum, row) => sum + row.totalTokens, 0);
 
+  return (
+    <div className="w-full space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-ink-muted">
+          Most Used Models
+        </span>
+      </div>
+
+      <div className="w-full rounded-md bg-surface-popover divide-y divide-black/8">
+        {models.isLoading && (
+          <div className="p-4">
+            <Skeleton className="h-14 w-full rounded-sm" />
+          </div>
+        )}
+
+        {!models.isLoading && models.models.length === 0 && (
+          <p className="p-4 text-xs text-ink-muted">
+            Your model usage will appear here after your first reply.
+          </p>
+        )}
+
+        {models.models.map((model) => {
+          const share =
+            total > 0 ? Math.round((model.totalTokens / total) * 100) : 0;
+
+          return (
+            <div key={model.modelId} className="w-full space-y-3 p-4">
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <h4 className="truncate text-lg font-semibold tracking-tighter text-ink">
+                    {model.modelName ?? model.modelId}
+                  </h4>
+                  {model.organization && (
+                    <span className="shrink-0 rounded-md border border-black/8 bg-white px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-ink-muted">
+                      {model.organization}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex shrink-0 items-start gap-6 sm:gap-10">
+                  <div className="text-right">
+                    <div className="text-xl font-semibold tracking-tighter text-ink">
+                      {compact(model.totalTokens)}
+                    </div>
+                    <div className="font-mono text-[10px] tracking-wider text-ink-muted">
+                      tokens
+                    </div>
+                  </div>
+
+                  <div className="text-right">
+                    <div className="text-xl font-semibold tracking-tighter text-genisys-500">
+                      {money(model.cost)}
+                    </div>
+                    <div className="font-mono text-[10px] tracking-wider text-ink-muted">
+                      cost
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="h-2 w-full max-w-72 flex-1 overflow-hidden rounded-full bg-black/8">
+                  <div
+                    className="h-full rounded-full bg-genisys-500"
+                    style={{ width: `${share}%` }}
+                  />
+                </div>
+
+                <span className="font-mono text-xs text-ink-muted">
+                  {share}% · {compact(model.promptTokens)} in /{" "}
+                  {compact(model.completionTokens)} out
+                </span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

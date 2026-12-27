@@ -73,3 +73,37 @@ export function useTokenCost(period: UsagePeriod) {
     refresh: mutate,
   };
 }
+
+export interface ModelUsageRow {
+  modelId: string;
+  modelName: string | null;
+  organization: string | null;
+  totalTokens: number;
+  promptTokens: number;
+  completionTokens: number;
+  cost: number;
+}
+
+interface ModelsResponse {
+  success: boolean;
+  data: ModelUsageRow[];
+  error: string | null;
+  message: string;
+}
+
+const fetchTopModels = (key: string) => api<ModelsResponse>(key);
+
+export function useTopModels() {
+  const { data, error, isLoading, isValidating, mutate } = useSWR<
+    ModelsResponse,
+    ApiError
+  >("/api/v1/usage/models", fetchTopModels);
+
+  return {
+    models: data?.data ?? [],
+    isLoading,
+    isValidating,
+    error: error ?? null,
+    refresh: mutate,
+  };
+}
