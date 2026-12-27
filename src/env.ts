@@ -13,7 +13,13 @@ const sqliteFileName = z
 const envSchema = z.object({
   // server
   PORT: z.coerce.number().int().min(0).max(65535).default(0),
-  API_TOKEN: z.string().min(16, "API_TOKEN must be at least 16 characters").optional(),
+  API_TOKEN: z
+    .string()
+    .min(16, "API_TOKEN must be at least 16 characters")
+    .optional(),
+  // Portal
+  PORTAL_API_URL: z.url({ error: "PORTAL_API_URL is required." }),
+  PORTAL_API_TOKEN: z.string({ error: "PORTAL_API_TOKEN is required." }),
   // DB
   DB_FILE_NAME: sqliteFileName.default("db.sqlite"),
   // providers

@@ -1,47 +1,15 @@
 import type { Context } from "hono";
-import { and, asc, count, like, type SQL } from "drizzle-orm";
-import db from "@/db";
-import { modelTable } from "@/db/schema/providers";
-import { toPage } from "@/api/v1/pagination";
-import type { ListModelsQuerySchema } from "@/api/v1/validators/models";
-
-export interface GroupedModel {
-  id: string;
-  name: string;
-  modelId: string;
-  active: boolean | null;
-}
+import type { ContentfulStatusCode } from "hono/utils/http-status";
+import type { ListModelsQuerySchema } from "@/validators/models";
+import { fetchModels } from "@/portal/model";
 
 export async function getModels(c: Context, query: ListModelsQuerySchema) {
   try {
-    const filters: SQL[] = [];
+    const response = await fetchModels(query);
+    const data = await response.json();
+    const status = response.status;
 
-    if (query.search) {
-      filters.push(like(modelTable.name, `%${query.search}%`));
-    }
-
-    const where = filters.length > 0 ? and(...filters) : undefined;
-
-    const total = await db.select({ value: count() }).from(modelTable).where(where);
-    const totalCount = total[0]?.value ?? 0;
-
-    const rows = await db
-      .select()
-      .from(modelTable)
-      .where(where)
-      .orderBy(asc(modelTable.name), asc(modelTable.id))
-      .limit(query.limit)
-      .offset((query.page - 1) * query.limit);
-
-    const page = toPage(rows, query.limit, query.page, totalCount);
-
-    return c.json({
-      success: true,
-      data: page.data,
-      error: null,
-      message: "success",
-      pagination: page.pagination,
-    });
+    return c.json(data, status as ContentfulStatusCode);
   } catch (error) {
     return c.json(
       {

@@ -1,4 +1,4 @@
-import { optional, z } from "zod";
+import { z } from "zod";
 import { paginationQuerySchema } from "./pagination";
 
 export const sessionIdSchema = z.object({

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { paginationQuerySchema } from "@/api/v1/validators/pagination";
+import { paginationQuerySchema } from "@/validators/pagination";
 
 export const providerIdSchema = z.object({
   providerId: z.uuid({

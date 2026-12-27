@@ -12,8 +12,8 @@ import type {
   ListSessionConversationSchema,
   ListSessionsSchema,
   SessionIdSchema,
-} from "@/api/v1/validators/session";
-import { toPage } from "@/api/v1/pagination";
+} from "@/validators/session";
+import { toPage } from "@/api/utils/pagination";
 
 interface Run {
   controller: AbortController;
