@@ -128,7 +128,7 @@ function SessionPage() {
   }, [messages, liveItems, startedAt]);
 
   return (
-    <main className="relative flex h-full min-h-0 flex-col bg-background text-foreground p-4">
+    <main className="relative flex h-full min-h-0 flex-col bg-background text-foreground">
       <header className="relative z-10 flex h-12 shrink-0 items-center gap-2 px-3 border-b border-black/8">
         <SidebarTrigger className="text-muted-foreground cursor-pointer" />
         <span className="h-4 w-px shrink-0 bg-foreground/10" />
@@ -137,7 +137,7 @@ function SessionPage() {
         </span>
       </header>
 
-      <div className="relative flex min-h-0 flex-1 flex-col">
+      <div className="relative flex min-h-0 flex-1 flex-col px-4">
         <MessageScrollerProvider autoScroll defaultScrollPosition="end">
           <MessageScroller>
             <MessageScrollerViewport
