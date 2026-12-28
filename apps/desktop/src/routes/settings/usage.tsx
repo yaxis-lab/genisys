@@ -141,7 +141,7 @@ function SubscriptionDetails() {
         )
         .toUpperCase()
     : "";
-  const billingUrl = `${webUrl}/billing`;
+  const billingUrl = `${webUrl}/org/billing`;
 
   return (
     <div className="w-full space-y-3">
