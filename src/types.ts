@@ -38,6 +38,34 @@ export type ToolResult = {
   error: string | null;
 };
 
+export interface CustomerMeter {
+  meter_id: string;
+  consumed_units: number;
+  credited_units: number;
+  balance: number;
+}
+
+export interface CustomerState {
+  active_meters?: CustomerMeter[] | null;
+  [key: string]: unknown;
+}
+
+export interface CreditMeter {
+  productId: string;
+  slug: string;
+  meterId: string;
+}
+
+export interface PricingResponse {
+  success: boolean;
+  data: {
+    pricings: unknown[] | null;
+    meter: CreditMeter | null;
+  } | null;
+  message: string;
+  error: string | null;
+}
+
 /**
  * Agent
  */

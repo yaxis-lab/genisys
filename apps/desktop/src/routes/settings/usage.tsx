@@ -26,7 +26,13 @@ import {
   type UsagePeriod,
   type UsagePoint,
 } from "@/hooks/use-usage";
+import {
+  useCurrentPlan,
+  useCustomerOrders,
+  useMeterBalance,
+} from "@/hooks/use-billing";
 import { Badge } from "@/components/ui/badge";
+import { formatCurrency } from "@/utils/billing";
 
 export const Route = createFileRoute("/settings/usage")({
   component: Usage,
@@ -42,13 +48,6 @@ const chartConfig = {
 const compact = (value: number) =>
   new Intl.NumberFormat("en-US", {
     notation: "compact",
-    maximumFractionDigits: 2,
-  }).format(value);
-
-const money = (value: number) =>
-  new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
     maximumFractionDigits: 2,
   }).format(value);
 
@@ -109,7 +108,10 @@ function Usage() {
 
 function SubscriptionDetails() {
   const usage = useTokenUsage("monthly");
+  const cost = useTokenCost("monthly");
   const models = useTopModels();
+  const plan = useCurrentPlan();
+  const balance = useMeterBalance();
   const [webUrl, setWebUrl] = useState("");
 
   useEffect(() => {
@@ -142,6 +144,8 @@ function SubscriptionDetails() {
         .toUpperCase()
     : "";
   const billingUrl = `${webUrl}/org/billing`;
+  const spend = cost.points.reduce((sum, point) => sum + point.cost, 0);
+  const creditBalance = balance.meter?.balance ?? 0;
 
   return (
     <div className="w-full space-y-3">
@@ -161,13 +165,13 @@ function SubscriptionDetails() {
             <div className="space-y-0.5">
               <div className="flex flex-wrap items-center gap-3">
                 <h3 className="text-xl font-semibold tracking-tighter text-ink">
-                  Pro Plan
+                  {plan.name}
                 </h3>
                 <Badge className="rounded-md border border-genisys-500/30 bg-genisys-500/8 font-mono text-[10px] uppercase tracking-wider text-genisys-500">
-                  Active
+                  {plan.badge}
                 </Badge>
               </div>
-              <p className="text-sm text-ink-muted">$29/mo Billed monthly</p>
+              <p className="text-sm text-ink-muted">{plan.detail}</p>
             </div>
           </div>
 
@@ -192,7 +196,11 @@ function SubscriptionDetails() {
             </div>
 
             <div className="text-xl font-semibold tracking-tighter text-ink">
-              $42.80
+              {balance.isLoading
+                ? "—"
+                : balance.error
+                  ? "Unavailable"
+                  : creditBalance}
             </div>
 
             <a
@@ -214,7 +222,7 @@ function SubscriptionDetails() {
             </div>
 
             <div className="text-xl font-semibold tracking-tighter text-ink">
-              $18.40
+              {cost.isLoading ? "—" : formatCurrency(spend)}
             </div>
 
             <p className="font-mono text-xs text-ink-muted">
@@ -331,9 +339,7 @@ function TokenUsagePanel({ period }: { period: UsagePeriod }) {
           </span>
         </div>
 
-        <span className="font-mono text-sm text-genisys-500">
-          {money(spend)}
-        </span>
+        <span className="font-mono text-sm text-genisys-500">{spend}</span>
       </div>
 
       <div className="rounded-md bg-white p-3 sm:p-6">
@@ -445,7 +451,7 @@ function ModelUsage() {
 
                   <div className="text-right">
                     <div className="text-xl font-semibold tracking-tighter text-genisys-500">
-                      {money(model.cost)}
+                      {model.cost}
                     </div>
                     <div className="font-mono text-[10px] tracking-wider text-ink-muted">
                       cost
@@ -475,23 +481,38 @@ function ModelUsage() {
   );
 }
 
-const invoices = [
-  {
-    period: "Dec 2026",
-    plan: "Pro Plan + Usage",
-    status: "current",
-    amount: "$47.40",
-  },
-  {
-    period: "Nov 2026",
-    plan: "Pro Plan + Usage",
-    status: "paid",
-    amount: "$41.20",
-  },
-  { period: "Oct 2026", plan: "Pro Plan", status: "paid", amount: "$29.00" },
-];
+function orderStatusLabel(status: string) {
+  switch (status) {
+    case "paid":
+      return "Paid";
+    case "refunded":
+      return "Refunded";
+    case "partially_refunded":
+      return "Partially refunded";
+    case "pending":
+      return "Pending";
+    case "failed":
+      return "Failed";
+    default:
+      return status;
+  }
+}
+
+function orderStatusClasses(status: string) {
+  if (status === "paid") {
+    return "rounded-full bg-emerald-500/16 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-emerald-700";
+  }
+
+  if (status === "refunded" || status === "failed") {
+    return "rounded-full bg-rose-500/16 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-rose-700";
+  }
+
+  return "rounded-full bg-black/8 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-ink-muted";
+}
 
 function BillingHistory() {
+  const orders = useCustomerOrders();
+
   return (
     <div className="w-full space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -501,32 +522,53 @@ function BillingHistory() {
       </div>
 
       <div className="w-full divide-y divide-black/8 overflow-hidden rounded-xl border border-black/8 bg-surface-popover">
-        {invoices.map((invoice) => (
-          <div
-            key={invoice.period}
-            className="flex flex-wrap items-center justify-between gap-3 p-5"
-          >
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="font-mono text-md font-semibold tracking-tight text-ink">
-                {invoice.period}
-              </span>
-              <span className="text-sm text-ink-muted">{invoice.plan}</span>
-              <span
-                className={
-                  invoice.status === "current"
-                    ? "rounded-full bg-genisys-500/16 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-genisys-500"
-                    : "rounded-full bg-emerald-500/16 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-emerald-700"
-                }
-              >
-                {invoice.status === "current" ? "Current" : "Paid"}
-              </span>
-            </div>
-
-            <span className="font-semibold tracking-tighter text-ink">
-              {invoice.amount}
-            </span>
+        {orders.isLoading && (
+          <div className="space-y-4 p-5">
+            <Skeleton className="h-5 w-40 rounded-sm" />
+            <Skeleton className="h-5 w-56 rounded-sm" />
+            <Skeleton className="h-5 w-32 rounded-sm" />
           </div>
-        ))}
+        )}
+
+        {!orders.isLoading && orders.error && (
+          <p className="p-5 text-sm text-ink-muted">
+            Could not load your billing history.
+          </p>
+        )}
+
+        {!orders.isLoading && !orders.error && orders.orders.length === 0 && (
+          <p className="p-5 text-xs text-ink-muted">No billing history yet.</p>
+        )}
+
+        {!orders.isLoading &&
+          !orders.error &&
+          orders.orders.map((order) => {
+            const period = new Intl.DateTimeFormat("en-US", {
+              month: "short",
+              year: "numeric",
+            }).format(new Date(order.created_at));
+            const status = order.status;
+            const label = orderStatusLabel(status);
+
+            return (
+              <div
+                key={order.invoice_number ?? order.id}
+                className="flex flex-wrap items-center justify-between gap-3 p-5"
+              >
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="font-mono text-md font-semibold tracking-tight text-ink">
+                    {period}
+                  </span>
+                  <span className="text-sm text-ink-muted">Payment</span>
+                  <span className={orderStatusClasses(status)}>{label}</span>
+                </div>
+
+                <span className="font-semibold tracking-tighter text-ink">
+                  {formatCurrency(order.total_amount, order.currency)}
+                </span>
+              </div>
+            );
+          })}
       </div>
     </div>
   );
