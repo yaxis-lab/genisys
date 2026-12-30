@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
 import "./lib/app-identity";
-import { authClient } from "./lib/auth-client";
+import { authClient, WEB_URL } from "./lib/auth-client";
 
 const READY = /API_READY port=(\d+)/;
 const AUTH_STATE = Symbol.for("better-auth:electron");
@@ -185,6 +185,16 @@ app.whenReady().then(async () => {
     app.dock?.setIcon(icon);
   }
 
+  ipcMain.handle("keppler:session-token", async () => {
+    try {
+      const { data } = await authClient.getSession();
+
+      return data?.session?.token ?? null;
+    } catch {
+      return null;
+    }
+  });
+
   ipcMain.handle("kepler:auth-cancel", () => {
     const pending = (
       globalThis as unknown as Record<symbol, Map<string, string> | undefined>
@@ -199,6 +209,7 @@ app.whenReady().then(async () => {
   ipcMain.handle("keppler:runtime", () => ({
     apiBaseUrl: runtime?.apiBaseUrl ?? "",
     apiToken: runtime?.apiToken ?? "",
+    portalWebUrl: WEB_URL,
     platform: process.platform,
   }));
 

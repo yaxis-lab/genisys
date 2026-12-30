@@ -1,6 +1,7 @@
 interface Runtime {
   apiBaseUrl: string;
   apiToken: string;
+  portalWebUrl: string;
   platform: string;
 }
 
@@ -23,6 +24,19 @@ async function endpoint() {
     baseUrl: resolved?.apiBaseUrl ?? import.meta.env.VITE_API_BASE_URL ?? "",
     token: resolved?.apiToken ?? import.meta.env.VITE_API_TOKEN ?? "",
   };
+}
+
+let portal: Promise<string | null> | null = null;
+
+export function portalToken() {
+  portal ??=
+    window.keppler?.sessionToken?.().catch(() => "") ?? Promise.resolve("");
+
+  return portal;
+}
+
+export async function portalWebUrl() {
+  return runtime().then((resolved) => resolved?.portalWebUrl ?? "");
 }
 
 export class ApiError extends Error {
@@ -57,11 +71,13 @@ function errorMessage(body: unknown, status: number): string {
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const { baseUrl, token } = await endpoint();
+  const portal = await portalToken();
   const response = await fetch(`${baseUrl}${path}`, {
     ...init,
     headers: {
       "Content-Type": "application/json",
       ...(token ? { "X-Api-Token": token } : {}),
+      ...(portal ? { "X-Portal-Token": portal } : {}),
       ...init.headers,
     },
   });
@@ -105,3 +121,6 @@ export async function apiResponse(
   );
 }
 
+if (typeof window !== "undefined") {
+  void portalToken();
+}

@@ -1,5 +1,5 @@
-import { optional, z } from "zod";
-import { paginationQuerySchema } from "./pagination";
+import { z } from "zod";
+import { paginationQuerySchema } from "@/validators/pagination";
 
 export const sessionIdSchema = z.object({
   sessionId: z.uuid({

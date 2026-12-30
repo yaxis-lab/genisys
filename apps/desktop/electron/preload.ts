@@ -14,4 +14,6 @@ contextBridge.exposeInMainWorld("keppler", {
   runtime: (): Promise<Runtime> => ipcRenderer.invoke("keppler:runtime"),
   cancelAuth: (): Promise<{ cancelled: boolean }> =>
     ipcRenderer.invoke("kepler:auth-cancel"),
+  sessionToken: (): Promise<string | null> =>
+    ipcRenderer.invoke("keppler:session-token"),
 });
