@@ -9,11 +9,13 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
-    "api:compile": "bun build --compile src/index.ts --outfile apps/desktop/resources/api/keppler-api",
+    "api:compile": "bun build --compile src/index.ts --outfile dist/agent/keppler-agent",
+    "agent:pack": "rm -rf dist/agent && mkdir -p dist/agent && bun build --compile src/index.ts --outfile dist/agent/keppler-agent && cp -R src/db/migrations dist/agent/migrations",
     "desktop:dev": "cd apps/desktop && bun run desktop:dev",
     "desktop:build": "cd apps/desktop && bun run desktop:build",
-    "desktop:pack": "bun run api:compile && cd apps/desktop && bun run desktop:pack",
-    "desktop:dist": "bun run api:compile && cd apps/desktop && bun run desktop:dist"
+    "desktop:pack": "cd apps/desktop && bun run desktop:pack",
+    "desktop:dist": "cd apps/desktop && bun run desktop:dist",
+    "setup:mac": "bun run agent:pack && bun run desktop:pack && bash apps/desktop/scripts/install-mac.sh --agent dist/agent --app \"$(find apps/desktop/release -maxdepth 2 -name Keppler.app -type d | head -1)\" --env-file .env"
   },
   "workspaces": [
     "apps/*",

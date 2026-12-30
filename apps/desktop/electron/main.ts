@@ -1,10 +1,11 @@
-import { spawn, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
 import "./lib/app-identity";
+import { ensureAgent, stopAgent, type AgentRuntime, type ManagedAgent } from "./agent-manager";
 import { authClient, WEB_URL } from "./lib/auth-client";
 
 const READY = /API_READY port=(\d+)/;
@@ -13,8 +14,8 @@ const here = fileURLToPath(new URL(".", import.meta.url));
 
 authClient.setupMain({ csp: app.isPackaged, scheme: true, bridges: true });
 
-let api: ChildProcess | null = null;
-let runtime: { apiBaseUrl: string; apiToken: string } | null = null;
+let runtime: AgentRuntime | null = null;
+let managed: ManagedAgent | null = null;
 
 function projectRoot() {
   return join(app.getAppPath(), "..", "..");
@@ -24,12 +25,6 @@ function appIcon() {
   return app.isPackaged
     ? join(process.resourcesPath, "icon.png")
     : join(here, "..", "..", "build", "icon.png");
-}
-
-function apiBinary() {
-  const name = process.platform === "win32" ? "keppler-api.exe" : "keppler-api";
-
-  return join(process.resourcesPath, "api", name);
 }
 
 function readEnvFile(dir: string) {
@@ -54,11 +49,8 @@ function readEnvFile(dir: string) {
   return values;
 }
 
-function startApi(token: string) {
-  const packaged = app.isPackaged;
-  const cwd = packaged ? app.getPath("userData") : projectRoot();
-  const command = packaged ? apiBinary() : "bun";
-  const args = packaged ? [] : [join(cwd, "src", "index.ts")];
+function startDevApi(token: string): Promise<{ child: ChildProcess; apiBaseUrl: string }> {
+  const cwd = projectRoot();
 
   const env: NodeJS.ProcessEnv = {
     ...readEnvFile(cwd),
@@ -67,20 +59,13 @@ function startApi(token: string) {
     API_TOKEN: token,
   };
 
-  if (packaged) {
-    env.RENDERER_DIR = join(app.getAppPath(), "out", "renderer");
-    env.MIGRATIONS_DIR = join(process.resourcesPath, "migrations");
-  }
-
-  const child = spawn(command, args, {
+  const child = spawn("bun", [join(cwd, "src", "index.ts")], {
     cwd,
     env,
     stdio: ["ignore", "pipe", "pipe"],
   });
 
-  api = child;
-
-  return new Promise<string>((resolve, reject) => {
+  return new Promise((resolve, reject) => {
     let stdout = "";
     let stderr = "";
 
@@ -90,10 +75,7 @@ function startApi(token: string) {
 
     child.stdout?.on("data", (chunk: Buffer) => {
       stdout += chunk.toString();
-
-      if (!app.isPackaged) {
-        process.stdout.write(chunk);
-      }
+      process.stdout.write(chunk);
 
       const match = stdout.match(READY);
 
@@ -102,15 +84,12 @@ function startApi(token: string) {
       }
 
       clearTimeout(timer);
-      resolve(`http://127.0.0.1:${match[1]}`);
+      resolve({ child, apiBaseUrl: `http://127.0.0.1:${match[1]}` });
     });
 
     child.stderr?.on("data", (chunk: Buffer) => {
       stderr += chunk.toString();
-
-      if (!app.isPackaged) {
-        process.stderr.write(chunk);
-      }
+      process.stderr.write(chunk);
     });
 
     child.on("error", (error) => {
@@ -125,13 +104,22 @@ function startApi(token: string) {
   });
 }
 
-function stopApi() {
-  if (!api || api.killed) {
-    return;
+async function ensureApi(): Promise<ManagedAgent> {
+  if (app.isPackaged) {
+    return ensureAgent();
   }
 
-  api.kill("SIGTERM");
-  api = null;
+  const token = randomBytes(24).toString("hex");
+  const child = await startDevApi(token);
+
+  return {
+    runtime: {
+      apiBaseUrl: child.apiBaseUrl,
+      apiToken: token,
+      pid: child.child.pid ?? 0,
+    },
+    child: child.child,
+  };
 }
 
 async function createWindow(baseUrl: string) {
@@ -172,13 +160,16 @@ async function createWindow(baseUrl: string) {
     return { action: "deny" };
   });
 
-  await window.loadURL(devUrl ?? `${baseUrl}/`);
+  if (app.isPackaged) {
+    await window.loadFile(join(app.getAppPath(), "out/renderer/index.html"));
+  } else {
+    await window.loadURL(devUrl ?? `${baseUrl}/`);
+  }
 
   return window;
 }
 
 app.whenReady().then(async () => {
-  const token = randomBytes(24).toString("hex");
   const icon = appIcon();
 
   if (process.platform === "darwin" && existsSync(icon)) {
@@ -214,18 +205,20 @@ app.whenReady().then(async () => {
   }));
 
   try {
-    const baseUrl = await startApi(token);
+    managed = await ensureApi();
+    runtime = managed.runtime;
 
-    runtime = { apiBaseUrl: baseUrl, apiToken: token };
-
-    await createWindow(baseUrl);
+    await createWindow(runtime.apiBaseUrl);
   } catch (error) {
+    if (managed) {
+      stopAgent(managed);
+    }
+
     dialog.showErrorBox(
       "Keppler could not start",
-      error instanceof Error ? error.message : String(error),
+      `${error instanceof Error ? error.message : String(error)}\n\nIf this is a fresh Mac, run the Keppler setup installer.`,
     );
 
-    stopApi();
     app.quit();
   }
 });
@@ -240,4 +233,8 @@ app.on("window-all-closed", () => {
   app.quit();
 });
 
-app.on("before-quit", stopApi);
+app.on("before-quit", () => {
+  if (managed) {
+    stopAgent(managed);
+  }
+});

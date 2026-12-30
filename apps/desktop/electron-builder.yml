@@ -16,10 +16,6 @@ protocols:
 extraResources:
   - from: build/icon.png
     to: icon.png
-  - from: resources/api
-    to: api
-  - from: ../../src/db/migrations
-    to: migrations
 mac:
   icon: build/icon.png
   category: public.app-category.developer-tools
@@ -28,18 +24,6 @@ mac:
   gatekeeperAssess: false
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist
-  binaries:
-    - Contents/Resources/api/keppler-api
   target:
     - dmg
     - zip
-win:
-  icon: build/icon.png
-  target:
-    - nsis
-linux:
-  icon: build/icon.png
-  category: Development
-  target:
-    - AppImage
-    - deb
