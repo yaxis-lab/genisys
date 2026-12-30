@@ -1,5 +1,5 @@
-appId: com.defaultlayer.genisys
-productName: Genisys
+appId: com.defaultlayer.keppler
+productName: Keppler
 directories:
   output: release
 files:
@@ -8,20 +8,37 @@ files:
   - "!node_modules/**"
 asar: false
 npmRebuild: false
+afterSign: scripts/notarize.cjs
+protocols:
+  - name: Keppler
+    schemes:
+      - com.defaultlayer.keppler
 extraResources:
+  - from: build/icon.png
+    to: icon.png
   - from: resources/api
     to: api
   - from: ../../src/db/migrations
     to: migrations
 mac:
+  icon: build/icon.png
   category: public.app-category.developer-tools
+  type: distribution
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  binaries:
+    - Contents/Resources/api/keppler-api
   target:
     - dmg
     - zip
 win:
+  icon: build/icon.png
   target:
     - nsis
 linux:
+  icon: build/icon.png
   category: Development
   target:
     - AppImage

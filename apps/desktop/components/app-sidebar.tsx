@@ -1,6 +1,7 @@
 import React from "react";
-import { Link, useParams } from "@tanstack/react-router";
-import { ChevronRight, GalleryVerticalEnd, Plus } from "lucide-react";
+import { Link, useParams, useRouterState } from "@tanstack/react-router";
+import { ChevronRight, Plus, Settings } from "lucide-react";
+import { cn } from "@/lib/utils";
 import {
   SidebarHeader,
   Sidebar,
@@ -11,20 +12,25 @@ import {
   SidebarGroup,
   SidebarGroupLabel,
   SidebarGroupContent,
-} from "./ui/sidebar";
+  SidebarFooter,
+} from "@/components/ui/sidebar";
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from "./ui/collapsible";
+} from "@/components/ui/collapsible";
 import { useInfiniteSessions } from "@/hooks/use-session";
-import { ScrollArea } from "./ui/scroll-area";
-import { Button } from "./ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Button } from "@/components/ui/button";
+import Logo from "@/components/svg/Logo";
 
 export default function AppSidebar({
   ...props
 }: React.ComponentProps<typeof Sidebar>) {
   const { sessionId } = useParams({ strict: false }) as { sessionId?: string };
+  const pathname = useRouterState({
+    select: (state) => state.location.pathname,
+  });
   const { sessions, hasMore, loadMore, loadLess, isValidating, pagination } =
     useInfiniteSessions({
       limit: 20,
@@ -40,34 +46,31 @@ export default function AppSidebar({
       {...props}
       className="border-none"
     >
-      <div className="w-full h-dvh overflow-y-auto border-r border-white/8 bg-surface-card pt-10">
-        <SidebarHeader>
+      <div className="w-full h-screen flex flex-col flex-1 overflow-y-auto border-r border-black/8 bg-surface-popover pt-10">
+        <SidebarHeader className="border-b border-black/8">
           <SidebarMenu>
             <SidebarMenuItem>
               <div className="h-12 text-sm flex w-full items-center gap-2 overflow-hidden p-1.5">
-                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-                  <GalleryVerticalEnd className="size-4" />
+                <div className="aspect-square size-8 inline-flex items-center justify-center rounded-lg bg-genisys-500 text-surface-canvas shadow-md">
+                  <Logo className="size-5 stroke-[2.2]" />
                 </div>
                 <div className="flex flex-col gap-0.5 leading-none">
-                  <span className="font-medium">Genisys</span>
-                  <span className="">v1.0.0</span>
+                  <span className="font-semibold text-lg">Keppler</span>
                 </div>
               </div>
             </SidebarMenuItem>
           </SidebarMenu>
         </SidebarHeader>
-        <SidebarContent className="gap-0 gap-y-4">
-          <SidebarMenu>
+
+        <SidebarContent className="gap-0 overflow-y-hidden">
+          <SidebarMenu className="py-4 border-b border-black/8">
             <SidebarMenuItem className="px-2">
               <SidebarMenuButton
                 render={<Link to="/" />}
-                className="bg-genisys-500 hover:bg-genisys-600 active:bg-genisys-600 h-9 cursor-pointer font-medium text-surface-rail hover:text-surface-rail active:text-surface-rail transition-all"
+                className="bg-genisys-500 hover:bg-genisys-500 active:bg-genisys-500 h-10 cursor-pointer font-medium text-surface-rail hover:text-surface-rail active:text-surface-rail transition-all"
               >
-                <Plus className="h-4 w-4 shrink-0" />
+                <Plus className="size-4 shrink-0" />
                 <span className="flex-1 text-left">New Session</span>
-                <kbd className="rounded px-1 py-0.5 font-mono text-[10px] font-medium dark:bg-surface-rail/18 bg-white/22">
-                  ⌘N
-                </kbd>
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
@@ -81,7 +84,7 @@ export default function AppSidebar({
               <SidebarGroupLabel className="group/label text-sm text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
                 <CollapsibleTrigger className="w-full flex h-8 shrink-0 items-center rounded-md text-xs font-medium text-sidebar-foreground/70 ring-sidebar-ring outline-hidden transition-[margin,opacity] duration-200 ease-linear group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0 focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0">
                   Sessions
-                  <ChevronRight className="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-90" />
+                  <ChevronRight className="ml-auto transition-transform group-data-open/collapsible:rotate-90" />
                 </CollapsibleTrigger>
               </SidebarGroupLabel>
               <CollapsibleContent>
@@ -97,14 +100,12 @@ export default function AppSidebar({
                                 params={{ sessionId: session.id }}
                               />
                             }
+                            className={cn(
+                              "hover:bg-white",
+                              sessionId === session.id && "bg-white!",
+                            )}
                             isActive={sessionId === session.id}
                           >
-                            {sessionId === session.id ? (
-                              <span
-                                aria-hidden="true"
-                                className="absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-full bg-genisys-500"
-                              />
-                            ) : null}
                             <span className="w-full truncate text-left">
                               {session.name}
                             </span>
@@ -144,6 +145,25 @@ export default function AppSidebar({
             </SidebarGroup>
           </Collapsible>
         </SidebarContent>
+
+        <SidebarFooter className="border-t border-black/8 py-4">
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                render={<Link to="/settings" />}
+                className={cn(
+                  "hover:bg-white rounded-md py-3!",
+                  (pathname === "/settings" ||
+                    pathname.startsWith("/settings/")) &&
+                    "bg-white!",
+                )}
+              >
+                <Settings className="size-4" />
+                <span className="w-full truncate text-left">{"Settings"}</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarFooter>
       </div>
     </Sidebar>
   );

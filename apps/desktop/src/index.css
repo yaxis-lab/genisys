@@ -1,11 +1,14 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/geist";
+@import "@fontsource-variable/dm-sans";
+@import "@fontsource-variable/jetbrains-mono";
 
 @theme inline {
+  --font-sans: 'DM Sans Variable', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-heading: var(--font-sans);
-  --font-sans: 'Geist Variable', sans-serif;
+  --font-mono: var(--font-jetbrains-mono);
+  --font-jetbrains-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, monospace;
 
   --color-genisys-50: var(--genisys-50);
   --color-genisys-100: var(--genisys-100);
@@ -71,6 +74,8 @@
 }
 
 :root {
+  color-scheme: light;
+
   --radius: 0.625rem;
 
   --genisys-50: #FFF2EB;
@@ -93,6 +98,16 @@
   --surface-muted: #E6E6EA;
   --surface-secondary: #DDDDE2;
   --ink-subtle: #64646D;
+
+  --form-surface: #FFFFFF;
+  --form-border: #D8D8DE;
+  --form-field: #F4F4F6;
+  --form-input: #26262B;
+  --form-label: #5B5B63;
+  --form-placeholder: #7A7A82;
+  --form-muted: #6B6B72;
+  --form-accent: #E3551F;
+  --form-on-accent: #110500;
 
   --ink-muted: #27272A;
   --ink: #0F0F12;
@@ -130,7 +145,7 @@
   --sidebar-ring: oklch(0.708 0 0);
 }
 
-@media (prefers-color-scheme: dark) {
+/*@media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
 
@@ -190,7 +205,7 @@
     --sidebar-border: oklch(1 0 0 / 10%);
     --sidebar-ring: oklch(0.556 0 0);
   }
-}
+}*/
 
 @layer base {
   body {
@@ -214,6 +229,6 @@
   }
 }
 
-[data-slot="message-scroller-content"]>.tool-trace+.tool-trace {
+[data-slot="message-scroller-content"]>:is(.tool-trace, .reasoning-trace)+:is(.tool-trace, .reasoning-trace) {
   margin-top: -1.25rem;
 }

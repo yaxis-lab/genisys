@@ -1,5 +1,5 @@
 {
-  "name": "genisys",
+  "name": "keppler",
   "private": true,
   "scripts": {
     "dev": "bun scripts/dev.ts",
@@ -9,7 +9,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
-    "api:compile": "bun build --compile src/index.ts --outfile apps/desktop/resources/api/genisys-api",
+    "api:compile": "bun build --compile src/index.ts --outfile apps/desktop/resources/api/keppler-api",
     "desktop:dev": "cd apps/desktop && bun run desktop:dev",
     "desktop:build": "cd apps/desktop && bun run desktop:build",
     "desktop:pack": "bun run api:compile && cd apps/desktop && bun run desktop:pack",
@@ -28,7 +28,6 @@
   },
   "dependencies": {
     "@hono/zod-validator": "^0.9.1",
-    "@openrouter/sdk": "^1.5.127",
     "drizzle-orm": "^1.0.0-rc.6",
     "firecrawl": "^4.57.0",
     "hono": "^5.0.0",

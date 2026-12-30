@@ -4,9 +4,14 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
+import "./lib/app-identity";
+import { authClient, WEB_URL } from "./lib/auth-client";
 
 const READY = /API_READY port=(\d+)/;
+const AUTH_STATE = Symbol.for("better-auth:electron");
 const here = fileURLToPath(new URL(".", import.meta.url));
+
+authClient.setupMain({ csp: app.isPackaged, scheme: true, bridges: true });
 
 let api: ChildProcess | null = null;
 let runtime: { apiBaseUrl: string; apiToken: string } | null = null;
@@ -15,8 +20,14 @@ function projectRoot() {
   return join(app.getAppPath(), "..", "..");
 }
 
+function appIcon() {
+  return app.isPackaged
+    ? join(process.resourcesPath, "icon.png")
+    : join(here, "..", "..", "build", "icon.png");
+}
+
 function apiBinary() {
-  const name = process.platform === "win32" ? "genisys-api.exe" : "genisys-api";
+  const name = process.platform === "win32" ? "keppler-api.exe" : "keppler-api";
 
   return join(process.resourcesPath, "api", name);
 }
@@ -126,11 +137,14 @@ function stopApi() {
 async function createWindow(baseUrl: string) {
   const devUrl = process.env.ELECTRON_RENDERER_URL;
 
+  const icon = appIcon();
+
   const window = new BrowserWindow({
     width: 1280,
     height: 860,
     minWidth: 960,
     minHeight: 600,
+    icon: existsSync(icon) ? icon : undefined,
     show: false,
     backgroundColor: "#0a0a0a",
     titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
@@ -165,10 +179,37 @@ async function createWindow(baseUrl: string) {
 
 app.whenReady().then(async () => {
   const token = randomBytes(24).toString("hex");
+  const icon = appIcon();
 
-  ipcMain.handle("genisys:runtime", () => ({
+  if (process.platform === "darwin" && existsSync(icon)) {
+    app.dock?.setIcon(icon);
+  }
+
+  ipcMain.handle("keppler:session-token", async () => {
+    try {
+      const { data } = await authClient.getSession();
+
+      return data?.session?.token ?? null;
+    } catch {
+      return null;
+    }
+  });
+
+  ipcMain.handle("kepler:auth-cancel", () => {
+    const pending = (
+      globalThis as unknown as Record<symbol, Map<string, string> | undefined>
+    )[AUTH_STATE];
+    const cancelled = (pending?.size ?? 0) > 0;
+
+    pending?.clear();
+
+    return { cancelled };
+  });
+
+  ipcMain.handle("keppler:runtime", () => ({
     apiBaseUrl: runtime?.apiBaseUrl ?? "",
     apiToken: runtime?.apiToken ?? "",
+    portalWebUrl: WEB_URL,
     platform: process.platform,
   }));
 
@@ -180,7 +221,7 @@ app.whenReady().then(async () => {
     await createWindow(baseUrl);
   } catch (error) {
     dialog.showErrorBox(
-      "Genisys could not start",
+      "Keppler could not start",
       error instanceof Error ? error.message : String(error),
     );
 

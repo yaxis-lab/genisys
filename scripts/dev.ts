@@ -16,6 +16,31 @@ function freePort(): number {
   return port;
 }
 
+const webPort = Number(process.env.DEV_WEB_PORT ?? 5173);
+
+async function busy(port: number) {
+  const hosts = [`127.0.0.1:${port}`, `localhost:${port}`, `[::1]:${port}`];
+
+  for (const host of hosts) {
+    try {
+      await fetch(`http://${host}/`, { signal: AbortSignal.timeout(500) });
+
+      return true;
+    } catch {}
+  }
+
+  return false;
+}
+
+if (await busy(webPort)) {
+  console.error(
+    `Port ${webPort} is already serving something else (often a leftover "desktop:dev").` +
+      ` Stop it with: lsof -ti :${webPort} | xargs kill` +
+      ` — or run with DEV_WEB_PORT=<port>.`,
+  );
+  process.exit(1);
+}
+
 const apiPort = freePort();
 
 const api = Bun.spawn({
