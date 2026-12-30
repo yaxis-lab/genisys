@@ -6,6 +6,8 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { mutate } from "swr";
+import { resetPortalToken } from "@/lib/api";
 
 interface AuthState {
   user: AuthUser | null;
@@ -45,6 +47,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
 
     const offAuthenticated = window.onAuthenticated?.((next) => {
+      resetPortalToken();
+      void mutate(() => true);
       setUser(next);
       setPending(false);
       setError(null);
@@ -90,8 +94,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       signOut: async () => {
         setUser(null);
+        resetPortalToken();
 
         await window.signOut?.();
+
+        void mutate(() => true);
       },
     }),
     [user, ready, pending, error],

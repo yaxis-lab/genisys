@@ -26,13 +26,26 @@ async function endpoint() {
   };
 }
 
-let portal: Promise<string | null> | null = null;
+let portal: string | null = null;
+
+export function resetPortalToken() {
+  portal = null;
+}
 
 export function portalToken() {
-  portal ??=
-    window.keppler?.sessionToken?.().catch(() => "") ?? Promise.resolve("");
+  if (portal) return Promise.resolve(portal);
 
-  return portal;
+  const read = window.keppler?.sessionToken;
+
+  if (!read) return Promise.resolve("");
+
+  return read()
+    .then((token) => {
+      if (token) portal = token;
+
+      return token ?? "";
+    })
+    .catch(() => "");
 }
 
 export async function portalWebUrl() {
@@ -83,6 +96,8 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   });
 
   const body: unknown = await response.json().catch(() => null);
+
+  if (response.status === 401) resetPortalToken();
 
   if (!response.ok) {
     throw new ApiError(
