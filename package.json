@@ -28,7 +28,6 @@
   },
   "dependencies": {
     "@hono/zod-validator": "^0.9.1",
-    "@openrouter/sdk": "^1.5.127",
     "drizzle-orm": "^1.0.0-rc.6",
     "firecrawl": "^4.57.0",
     "hono": "^5.0.0",

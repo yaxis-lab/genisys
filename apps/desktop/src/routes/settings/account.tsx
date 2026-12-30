@@ -2,16 +2,19 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { cn } from "cn";
 import { ArrowLeft, LogOut, Mail, Trash } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/hooks/use-auth";
 
 export const Route = createFileRoute("/settings/account")({
   component: AccountPage,
 });
 
 function AccountPage() {
+  const { user, signOut } = useAuth();
+
   return (
     <main className="relative flex h-full min-h-0 flex-col bg-background text-foreground select-none p-4">
       <div className="max-w-3xl mx-auto py-24 w-full space-y-10">
-        <div className="flex items-start justify-between border-b border-black/8 px-8 pb-10">
+        <div className="flex items-start justify-between border-b border-black/8 pb-10">
           <div className="space-y-1">
             <div className="mb-1.5 font-mono-tech text-[11px] uppercase tracking-wider text-ink-muted">
               <Link to="/settings" className="hover:text-ink hover:underline">
@@ -39,18 +42,21 @@ function AccountPage() {
           </div>
         </div>
 
-        <Profile />
-        <ConnectedAccounts />
-        <Session />
+        <Profile user={user} />
+        <ConnectedAccounts user={user} />
+        <Session onSignOut={signOut} />
       </div>
     </main>
   );
 }
 
-function Profile() {
-  const initials = "S";
-  const name = "Soumyaranjan Sahu";
-  const email = "";
+interface ProfileProps {
+  user: AuthUser | null;
+}
+function Profile({ user }: ProfileProps) {
+  const name = user?.name ?? "";
+  const email = user?.email ?? "";
+  const initials = (name || email || "?").slice(0, 1).toUpperCase();
   const organization = "";
   const role = "";
 
@@ -104,7 +110,10 @@ function Profile() {
   );
 }
 
-function ConnectedAccounts() {
+interface ConnectedAccountsProps {
+  user: AuthUser | null;
+}
+function ConnectedAccounts({ user }: ConnectedAccountsProps) {
   return (
     <div className="w-full space-y-3">
       <div className="flex items-center justify-between">
@@ -130,31 +139,16 @@ function ConnectedAccounts() {
               <h4 className="text-base font-semibold text-ink tracking-tighter leading-[1.01]">
                 Google / Gmail
               </h4>
-              <p className="text-ink-muted text-xs">
-                {""}
-              </p>
+              <p className="text-ink-muted text-xs">{user?.email}</p>
             </div>
           </div>
-
-          <Button
-            type="button"
-            variant={"outline"}
-            className={cn(
-              "cursor-pointer rounded-md border px-3 py-1.5 text-xs font-medium bg-surface-card! transition-colors border-black/16",
-              true
-                ? "text-ink-muted hover:border-red-400/60 hover:text-red-600"
-                : "text-ink hover:border-genisys-500 hover:text-genisys-500",
-            )}
-          >
-            <span>Disconnect</span>
-          </Button>
         </div>
       </div>
     </div>
   );
 }
 
-function Session() {
+function Session({ onSignOut }: { onSignOut: () => Promise<void> }) {
   return (
     <div className="w-full space-y-3">
       <div className="flex items-center justify-between">
@@ -186,11 +180,10 @@ function Session() {
           <Button
             type="button"
             variant={"outline"}
+            onClick={() => void onSignOut()}
             className={cn(
               "cursor-pointer rounded-md border px-3 py-1.5 text-xs font-medium bg-surface-card! transition-colors border-black/16",
-              true
-                ? "text-ink-muted hover:border-red-400/60 hover:text-red-600"
-                : "text-ink hover:border-genisys-500 hover:text-genisys-500",
+              "text-ink-muted hover:border-red-400/60 hover:text-red-600",
             )}
           >
             <span>Log out</span>

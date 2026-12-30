@@ -1,4 +1,5 @@
-import { api, apiResponse } from "@/lib/api";
+import { mutate } from "swr";
+import { api, apiResponse, portalToken } from "@/lib/api";
 import type { Content, ConversationMessage } from "@/types";
 
 export type StreamStatus = "idle" | "streaming" | "done" | "stopped" | "error";
@@ -118,7 +119,18 @@ export function clearSession(sessionId: string) {
   });
 }
 
-export async function startSessionStream(sessionId: string, prompt: string) {
+export interface ConversationConfig {
+  modelId: string;
+  modelName: string;
+  thinkingMode: boolean;
+  reasoningLevel: string;
+}
+
+export async function startSessionStream(
+  sessionId: string,
+  prompt: string,
+  config: ConversationConfig,
+) {
   if (controllers.has(sessionId)) return;
 
   const controller = new AbortController();
@@ -144,10 +156,14 @@ export async function startSessionStream(sessionId: string, prompt: string) {
   });
 
   try {
+    const token = await portalToken();
     const response = await apiResponse("/api/v1/sessions/conversation", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sessionId, prompt }),
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { "X-Portal-Token": token } : {}),
+      },
+      body: JSON.stringify({ sessionId, prompt, ...config }),
       signal: controller.signal,
     });
 
@@ -221,13 +237,29 @@ function applyFrame(sessionId: string, frame: string) {
   applyEvent(sessionId, event, payload);
 }
 
-function withText(item: ConversationMessage, text: string): ConversationMessage {
+function withText(
+  item: ConversationMessage,
+  text: string,
+): ConversationMessage {
   return {
     ...item,
     content: {
       ...item.content,
-      data: (typeof item.content.data === "string" ? item.content.data : "") + text,
+      data:
+        (typeof item.content.data === "string" ? item.content.data : "") + text,
     },
+  };
+}
+
+export type SessionTitleListener = (sessionId: string, title: string) => void;
+
+const titleListeners = new Set<SessionTitleListener>();
+
+export function onSessionTitle(listener: SessionTitleListener) {
+  titleListeners.add(listener);
+
+  return () => {
+    titleListeners.delete(listener);
   };
 }
 
@@ -332,6 +364,20 @@ function applyEvent(sessionId: string, event: string, payload: unknown) {
           : item,
       ),
     }));
+    return;
+  }
+
+  if (event === "title") {
+    const { title } = payload as { title?: string };
+
+    if (title) {
+      for (const listener of titleListeners) listener(sessionId, title);
+
+      void mutate(`/api/v1/sessions/${sessionId}`, undefined, {
+        revalidate: true,
+      });
+    }
+
     return;
   }
 

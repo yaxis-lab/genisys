@@ -4,9 +4,14 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
+import "./lib/app-identity";
+import { authClient, WEB_URL } from "./lib/auth-client";
 
 const READY = /API_READY port=(\d+)/;
+const AUTH_STATE = Symbol.for("better-auth:electron");
 const here = fileURLToPath(new URL(".", import.meta.url));
+
+authClient.setupMain({ csp: app.isPackaged, scheme: true, bridges: true });
 
 let api: ChildProcess | null = null;
 let runtime: { apiBaseUrl: string; apiToken: string } | null = null;
@@ -180,9 +185,31 @@ app.whenReady().then(async () => {
     app.dock?.setIcon(icon);
   }
 
+  ipcMain.handle("keppler:session-token", async () => {
+    try {
+      const { data } = await authClient.getSession();
+
+      return data?.session?.token ?? null;
+    } catch {
+      return null;
+    }
+  });
+
+  ipcMain.handle("kepler:auth-cancel", () => {
+    const pending = (
+      globalThis as unknown as Record<symbol, Map<string, string> | undefined>
+    )[AUTH_STATE];
+    const cancelled = (pending?.size ?? 0) > 0;
+
+    pending?.clear();
+
+    return { cancelled };
+  });
+
   ipcMain.handle("keppler:runtime", () => ({
     apiBaseUrl: runtime?.apiBaseUrl ?? "",
     apiToken: runtime?.apiToken ?? "",
+    portalWebUrl: WEB_URL,
     platform: process.platform,
   }));
 

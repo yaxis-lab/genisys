@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { decodeCursor } from "@/api/v1/pagination";
+import { decodeCursor } from "@/api/utils/pagination";
 
 export const cursorSchema = (...keys: string[]) =>
   z

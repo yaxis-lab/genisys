@@ -12,8 +12,8 @@ import {
   listSessionConversationSchema,
   listSessionsSchema,
   sessionIdSchema,
-} from "@/api/v1/validators/session";
-import { validationHook } from "@/api/v1/validation-hook";
+} from "@/validators/session";
+import { validationHook } from "@/validators/validation-hook";
 
 export const sessionRouter = new Hono();
 

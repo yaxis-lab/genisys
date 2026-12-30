@@ -1,4 +1,4 @@
-import { streamChatCompletion, parseTools } from "@/providers/openrouter";
+import { streamChatCompletion, type PortalTool } from "@/providers/portal";
 import { Message } from "@/chat";
 import { scrape } from "@/tools/web";
 import { terminal } from "@/tools/terminal";
@@ -40,9 +40,23 @@ export type AgentEvent =
       totalTokens: number;
     };
 
+export interface AgentOptions {
+  model: string;
+  modelName?: string;
+  authToken: string;
+  thinkingMode: boolean;
+  reasoningLevel?: string;
+}
+
+const toolSchemas: PortalTool[] = tools.map((tool) => ({
+  type: "function",
+  function: tool.schema,
+}));
+
 export async function* streamAgent(
   messages: Message[],
   context: ToolContext,
+  options: AgentOptions,
 ): AsyncGenerator<AgentEvent> {
   let totalToolCalls = 0;
   const maxToolCalls = env.MAX_TOOL_CALLS;
@@ -54,11 +68,16 @@ export async function* streamAgent(
 
     const stream = await streamChatCompletion(
       {
-        model: "nvidia/nemotron-3.5-super-vl:free",
+        model: options.model,
+        modelName: options.modelName,
         messages: conversation,
-        tools: parseTools(tools),
-        reasoning: true,
+        tools: toolSchemas,
+        thinkingMode: options.thinkingMode,
+        reasoningLevel: options.reasoningLevel,
+        sessionId: context.sessionId,
+        requestId: crypto.randomUUID(),
       },
+      options.authToken,
       signal,
     );
 
@@ -204,8 +223,8 @@ async function invoke(
   }
 }
 
-export async function run(messages: Message[]) {
-  for await (const event of streamAgent(messages, { sessionId: "local" })) {
+export async function run(messages: Message[], options: AgentOptions) {
+  for await (const event of streamAgent(messages, { sessionId: "local" }, options)) {
     if (event.type === "text") {
       process.stdout.write(event.text);
     }
